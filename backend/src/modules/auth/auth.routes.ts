@@ -14,6 +14,7 @@ import { authRateLimiter } from '../../middleware/rateLimiters.js';
 import { createResolveOrganizationMiddleware } from '../../middleware/resolveOrganization.js';
 import { validateBody } from '../../middleware/validate.js';
 import type { AuthProvider, AuthSession, DatabaseProvider } from '../../providers/interfaces.js';
+import { getCookieBaseOptions } from '../../utils/cookies.js';
 import { AppError, BadRequestError, ForbiddenError, NotFoundError, ServiceUnavailableError, UnauthorizedError } from '../../utils/errors.js';
 import { onboardingSchema, OrganizationService } from '../organizations/organization.service.js';
 
@@ -77,12 +78,7 @@ const switchOrgSchema = z.object({
 });
 
 function setSessionCookies(res: Response, session: AuthSession, orgId?: string): void {
-  const cookieOpts = {
-    httpOnly: true,
-    sameSite: 'lax' as const,
-    secure: env.COOKIE_SECURE,
-    path: '/',
-  };
+  const cookieOpts = getCookieBaseOptions();
   res.cookie(ACCESS_TOKEN_COOKIE, session.accessToken, {
     ...cookieOpts,
     maxAge: 1000 * 60 * 60 * 24,
@@ -100,12 +96,7 @@ function setSessionCookies(res: Response, session: AuthSession, orgId?: string):
 }
 
 function clearSessionCookies(res: Response): void {
-  const cookieOpts = {
-    httpOnly: true,
-    sameSite: 'lax' as const,
-    secure: env.COOKIE_SECURE,
-    path: '/',
-  };
+  const cookieOpts = getCookieBaseOptions();
   res.clearCookie(ACCESS_TOKEN_COOKIE, cookieOpts);
   res.clearCookie(REFRESH_TOKEN_COOKIE, cookieOpts);
   res.clearCookie(ORG_ID_COOKIE, cookieOpts);
@@ -520,12 +511,7 @@ export function createAuthRouter(authProvider: AuthProvider, dbProvider: Databas
 
         // If cookie lf_org_id points to a revoked/stale organization, clear it and resolve first active membership
         if (resolvedErr && req.cookies?.[ORG_ID_COOKIE]) {
-          res.clearCookie(ORG_ID_COOKIE, {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: env.COOKIE_SECURE,
-            path: '/',
-          });
+          res.clearCookie(ORG_ID_COOKIE, getCookieBaseOptions());
           delete req.cookies[ORG_ID_COOKIE];
           await new Promise<void>((resolve) => {
             resolveOrganization(req, res, () => resolve());
@@ -569,10 +555,7 @@ export function createAuthRouter(authProvider: AuthProvider, dbProvider: Databas
       try {
         const org = await orgService.createOrganizationFromOnboarding(req.auth!.userId, req.body);
         res.cookie(ORG_ID_COOKIE, org.id, {
-          httpOnly: true,
-          sameSite: 'lax',
-          secure: env.COOKIE_SECURE,
-          path: '/',
+          ...getCookieBaseOptions(),
           maxAge: 1000 * 60 * 60 * 24 * 30,
         });
         res.status(201).json({
@@ -597,10 +580,7 @@ export function createAuthRouter(authProvider: AuthProvider, dbProvider: Databas
           throw new ForbiddenError('You do not have active access to this organization');
         }
         res.cookie(ORG_ID_COOKIE, match.organizationId, {
-          httpOnly: true,
-          sameSite: 'lax',
-          secure: env.COOKIE_SECURE,
-          path: '/',
+          ...getCookieBaseOptions(),
           maxAge: 1000 * 60 * 60 * 24 * 30,
         });
         res.json({

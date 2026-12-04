@@ -14,6 +14,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
   FRONTEND_URL: z.string().url().default('http://localhost:5173'),
+  CORS_ORIGINS: z.string().optional().default(''),
   BACKEND_URL: z.string().url().default('http://localhost:5000'),
   DATABASE_URL: z.string().optional().default(''),
   MIGRATION_DATABASE_URL: z.string().optional().default(''),

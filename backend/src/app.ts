@@ -5,6 +5,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { env, isPlaceholderValue } from './config/env.js';
 import { logger } from './config/logger.js';
+import { normalizeCorsOrigins } from './utils/cookies.js';
 import { createAuthenticateMiddleware } from './middleware/authenticate.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { apiRateLimiter } from './middleware/rateLimiters.js';
@@ -64,11 +65,21 @@ export interface AppDependencies {
 
 export function createApp(deps: AppDependencies): Express {
   const app = express();
+  app.set('trust proxy', 1);
+
+  const allowedOrigins = normalizeCorsOrigins(env.FRONTEND_URL, env.CORS_ORIGINS);
 
   app.use(helmet());
   app.use(
     cors({
-      origin: env.FRONTEND_URL,
+      origin: (origin, callback) => {
+        if (!origin) return callback(null, true);
+        const cleanOrigin = origin.replace(/\/+$/, '');
+        if (allowedOrigins.includes(cleanOrigin)) {
+          return callback(null, true);
+        }
+        return callback(new Error(`Origin ${origin} not allowed by CORS`));
+      },
       credentials: true,
       allowedHeaders: ['Content-Type', 'Authorization', 'X-Organization-Id', 'Idempotency-Key'],
     }),
