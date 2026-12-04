@@ -1,0 +1,31 @@
+User-agent: *
+Allow: /
+Allow: /features
+Allow: /industries
+Allow: /why-ledgerflow
+Allow: /pricing
+Allow: /partners
+Allow: /privacy
+Allow: /terms
+
+Disallow: /login
+Disallow: /register
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /verify-email
+Disallow: /change-password
+Disallow: /onboarding
+Disallow: /dashboard
+Disallow: /sales/
+Disallow: /purchases/
+Disallow: /inventory/
+Disallow: /contacts/
+Disallow: /payments
+Disallow: /finance/
+Disallow: /approvals
+Disallow: /notifications
+Disallow: /reports/
+Disallow: /team/
+Disallow: /settings/
+
+Sitemap: /sitemap.xml

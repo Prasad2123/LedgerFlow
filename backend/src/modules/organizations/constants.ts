@@ -1,0 +1,157 @@
+export const ALL_PERMISSIONS = [
+  'dashboard:view',
+  'products:view',
+  'products:create',
+  'products:update',
+  'inventory:view',
+  'inventory:adjust',
+  'warehouses:manage',
+  'transfers:manage',
+  'customers:manage',
+  'suppliers:manage',
+  'purchases:manage',
+  'purchase_returns:manage',
+  'quotations:manage',
+  'sales_orders:manage',
+  'sales:view',
+  'sales:create',
+  'sales:cancel',
+  'sales_returns:manage',
+  'payments:manage',
+  'expenses:manage',
+  'approvals:manage',
+  'reports:view',
+  'staff:manage',
+  'settings:manage',
+] as const;
+
+export type PermissionCode = (typeof ALL_PERMISSIONS)[number];
+
+export interface RoleTemplate {
+  code: string;
+  name: string;
+  description: string;
+  permissions: readonly PermissionCode[];
+}
+
+export const DEFAULT_ROLE_TEMPLATES: readonly RoleTemplate[] = [
+  {
+    code: 'business_owner',
+    name: 'Business Owner',
+    description: 'Complete business control across all modules and settings',
+    permissions: ALL_PERMISSIONS,
+  },
+  {
+    code: 'business_admin',
+    name: 'Business Admin',
+    description: 'Business and staff management',
+    permissions: ALL_PERMISSIONS,
+  },
+  {
+    code: 'manager',
+    name: 'Manager',
+    description: 'Operational management across inventory, purchases, sales, expenses, approvals, and reports',
+    permissions: [
+      'dashboard:view',
+      'products:view',
+      'products:create',
+      'products:update',
+      'inventory:view',
+      'inventory:adjust',
+      'warehouses:manage',
+      'transfers:manage',
+      'customers:manage',
+      'suppliers:manage',
+      'purchases:manage',
+      'purchase_returns:manage',
+      'quotations:manage',
+      'sales_orders:manage',
+      'sales:view',
+      'sales:create',
+      'sales:cancel',
+      'sales_returns:manage',
+      'payments:manage',
+      'expenses:manage',
+      'approvals:manage',
+      'reports:view',
+    ],
+  },
+  {
+    code: 'accountant',
+    name: 'Accountant',
+    description: 'Financial records, payments, expenses, purchases, returns, and reports',
+    permissions: [
+      'dashboard:view',
+      'products:view',
+      'inventory:view',
+      'customers:manage',
+      'suppliers:manage',
+      'purchases:manage',
+      'purchase_returns:manage',
+      'sales:view',
+      'sales_returns:manage',
+      'payments:manage',
+      'expenses:manage',
+      'reports:view',
+    ],
+  },
+  {
+    code: 'cashier',
+    name: 'Cashier',
+    description: 'Sales billing, quotations, orders, customer selection, and payment recording',
+    permissions: [
+      'dashboard:view',
+      'products:view',
+      'inventory:view',
+      'customers:manage',
+      'quotations:manage',
+      'sales_orders:manage',
+      'sales:view',
+      'sales:create',
+      'payments:manage',
+    ],
+  },
+  {
+    code: 'stock_manager',
+    name: 'Stock Manager',
+    description: 'Products, variants, batches, warehouses, transfers, purchases, and stock counts',
+    permissions: [
+      'dashboard:view',
+      'products:view',
+      'products:create',
+      'products:update',
+      'inventory:view',
+      'inventory:adjust',
+      'warehouses:manage',
+      'transfers:manage',
+      'suppliers:manage',
+      'purchases:manage',
+    ],
+  },
+];
+
+export const DEFAULT_UNITS: Array<{ name: string; shortName: string }> = [
+  { name: 'Pieces', shortName: 'PCS' },
+  { name: 'Kilograms', shortName: 'KG' },
+  { name: 'Grams', shortName: 'GM' },
+  { name: 'Litres', shortName: 'LTR' },
+  { name: 'Millilitres', shortName: 'ML' },
+  { name: 'Boxes', shortName: 'BOX' },
+  { name: 'Packets', shortName: 'PKT' },
+  { name: 'Dozens', shortName: 'DOZ' },
+  { name: 'Metres', shortName: 'MTR' },
+  { name: 'Sets', shortName: 'SET' },
+];
+
+export const DEFAULT_EXPENSE_CATEGORIES: string[] = [
+  'Rent',
+  'Electricity',
+  'Internet',
+  'Transport',
+  'Packaging',
+  'Maintenance',
+  'Salaries',
+  'Office Supplies',
+  'Marketing',
+  'Other Expenses',
+];

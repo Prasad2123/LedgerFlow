@@ -1,0 +1,91 @@
+:root {
+  color-scheme: light;
+
+  --color-brand: #183B56;
+  --color-brand-hover: #224D6C;
+  --color-brand-light: #E8EFF5;
+  --color-on-brand: #FFFFFF;
+
+  --color-bg: #F5F7FA;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #EEF2F6;
+  --color-surface-elevated: #FFFFFF;
+
+  --color-text: #17212B;
+  --color-text-secondary: #657180;
+  --color-text-muted: #84909D;
+
+  --color-border: #DCE3E9;
+  --color-border-strong: #C5D0DA;
+
+  --color-success-text: #166534;
+  --color-success-bg: #F0FDF4;
+  --color-success-border: #BBF7D0;
+
+  --color-warning-text: #92400E;
+  --color-warning-bg: #FFFBEB;
+  --color-warning-border: #FDE68A;
+
+  --color-error-text: #991B1B;
+  --color-error-bg: #FEF2F2;
+  --color-error-border: #FECACA;
+
+  --color-chart-primary: #183B56;
+  --color-chart-secondary: #4A7A9B;
+  --color-chart-tertiary: #2A8C6E;
+  --color-chart-grid: #E6ECF1;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  --control-height: 40px;
+  --control-height-sm: 36px;
+  --sidebar-width: 260px;
+  --topbar-height: 64px;
+  --navbar-height: 65px;
+
+  --shadow-card: 0 1px 2px rgba(23, 33, 43, 0.04);
+  --shadow-modal: 0 10px 28px rgba(23, 33, 43, 0.14);
+}
+
+html.dark {
+  color-scheme: dark;
+
+  --color-brand: #8FB5CF;
+  --color-brand-hover: #A8C9DD;
+  --color-brand-light: #1F3242;
+  --color-on-brand: #0F1720;
+
+  --color-bg: #0F1720;
+  --color-surface: #16212B;
+  --color-surface-subtle: #1C2A36;
+  --color-surface-elevated: #22313E;
+
+  --color-text: #EDF2F6;
+  --color-text-secondary: #A8B5C0;
+  --color-text-muted: #7D8D9B;
+
+  --color-border: #2B3C49;
+  --color-border-strong: #374B5B;
+
+  --color-success-text: #86EFAC;
+  --color-success-bg: #122920;
+  --color-success-border: #1F4A37;
+
+  --color-warning-text: #FCD34D;
+  --color-warning-bg: #2B2414;
+  --color-warning-border: #4D3D1C;
+
+  --color-error-text: #FCA5A5;
+  --color-error-bg: #2E1719;
+  --color-error-border: #58282C;
+
+  --color-chart-primary: #8FB5CF;
+  --color-chart-secondary: #5B8CAD;
+  --color-chart-tertiary: #4CAF8C;
+  --color-chart-grid: #253441;
+
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.28);
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
