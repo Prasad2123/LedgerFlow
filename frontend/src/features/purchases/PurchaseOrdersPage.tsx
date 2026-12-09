@@ -2,6 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Eye, PackageCheck, Plus, Trash2, XCircle } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  QuickAddProductModal,
+  QuickAddSupplierModal,
+  QuickAddWarehouseModal,
+} from '../../components/quick-add';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
@@ -15,6 +20,7 @@ import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { PaginatedData, Product, Supplier, Warehouse } from '../../types/api';
 import { formatCurrency, formatDate } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 interface PoRow {
   id: string;
@@ -65,6 +71,16 @@ export function PurchaseOrdersPage() {
   const [lines, setLines] = useState<Array<{ productId: string; quantity: string; unitCost: string }>>([
     { productId: '', quantity: '1', unitCost: '' },
   ]);
+  const [supQuickOpen, setSupQuickOpen] = useState(false);
+  const [supInitialName, setSupInitialName] = useState('');
+  const [whQuickOpen, setWhQuickOpen] = useState(false);
+  const [whInitialName, setWhInitialName] = useState('');
+  const [prodQuickOpen, setProdQuickOpen] = useState(false);
+  const [prodInitialName, setProdInitialName] = useState('');
+  const [pendingProdLineIdx, setPendingProdLineIdx] = useState<number | null>(null);
+  const [extraSuppliers, setExtraSuppliers] = useState<Supplier[]>([]);
+  const [extraWarehouses, setExtraWarehouses] = useState<Warehouse[]>([]);
+  const [extraProducts, setExtraProducts] = useState<Product[]>([]);
 
   const listQ = useQuery({
     queryKey: ['purchase-orders', page, search, statusFilter],
@@ -238,17 +254,44 @@ export function PurchaseOrdersPage() {
           }}
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Select label="Supplier" required value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+            <Select
+              label="Supplier"
+              required
+              value={supplierId}
+              onChange={(e) => setSupplierId(e.target.value)}
+              addNewLabel="Add New Supplier"
+              onAddNew={
+                hasPermission('suppliers:manage')
+                  ? (q) => {
+                      setSupInitialName(q);
+                      setSupQuickOpen(true);
+                    }
+                  : undefined
+              }
+            >
               <option value="">Select supplier...</option>
-              {(suppliersQ.data?.items ?? []).map((s) => (
+              {mergeCreated(suppliersQ.data?.items, extraSuppliers).map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
                 </option>
               ))}
             </Select>
-            <Select label="Destination Warehouse" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+            <Select
+              label="Destination Warehouse"
+              value={warehouseId}
+              onChange={(e) => setWarehouseId(e.target.value)}
+              addNewLabel="Add New Warehouse"
+              onAddNew={
+                hasPermission('warehouses:manage')
+                  ? (q) => {
+                      setWhInitialName(q);
+                      setWhQuickOpen(true);
+                    }
+                  : undefined
+              }
+            >
               <option value="">Default Warehouse</option>
-              {(warehousesQ.data ?? []).map((w) => (
+              {mergeCreated(warehousesQ.data, extraWarehouses).map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name}
                 </option>
@@ -280,7 +323,7 @@ export function PurchaseOrdersPage() {
                   <Select
                     value={line.productId}
                     onChange={(e) => {
-                      const prod = products.find((pr) => pr.id === e.target.value);
+                      const prod = mergeCreated(products, extraProducts).find((pr) => pr.id === e.target.value);
                       setLines((p) =>
                         p.map((x, i) =>
                           i === idx
@@ -289,9 +332,19 @@ export function PurchaseOrdersPage() {
                         ),
                       );
                     }}
+                    addNewLabel="Add New Product"
+                    onAddNew={
+                      hasPermission('products:create')
+                        ? (q) => {
+                            setProdInitialName(q);
+                            setPendingProdLineIdx(idx);
+                            setProdQuickOpen(true);
+                          }
+                        : undefined
+                    }
                   >
                     <option value="">Select product...</option>
-                    {products.map((pr) => (
+                    {mergeCreated(products, extraProducts).map((pr) => (
                       <option key={pr.id} value={pr.id}>
                         {pr.name} ({pr.sku})
                       </option>
@@ -459,6 +512,46 @@ export function PurchaseOrdersPage() {
           </div>
         )}
       </Modal>
+
+      <QuickAddSupplierModal
+        open={supQuickOpen}
+        onClose={() => setSupQuickOpen(false)}
+        initialName={supInitialName}
+        onCreated={(sup) => {
+          setExtraSuppliers((p) => [...p, sup]);
+          setSupplierId(sup.id);
+        }}
+      />
+      <QuickAddWarehouseModal
+        open={whQuickOpen}
+        onClose={() => setWhQuickOpen(false)}
+        initialName={whInitialName}
+        onCreated={(wh) => {
+          setExtraWarehouses((p) => [...p, wh]);
+          setWarehouseId(wh.id);
+        }}
+      />
+      <QuickAddProductModal
+        open={prodQuickOpen}
+        onClose={() => {
+          setProdQuickOpen(false);
+          setPendingProdLineIdx(null);
+        }}
+        initialName={prodInitialName}
+        onCreated={(prod) => {
+          setExtraProducts((p) => [...p, prod]);
+          if (pendingProdLineIdx !== null) {
+            setLines((prev) =>
+              prev.map((x, i) =>
+                i === pendingProdLineIdx
+                  ? { ...x, productId: prod.id, unitCost: String(prod.purchasePrice) }
+                  : x,
+              ),
+            );
+          }
+          setPendingProdLineIdx(null);
+        }}
+      />
     </div>
   );
 }

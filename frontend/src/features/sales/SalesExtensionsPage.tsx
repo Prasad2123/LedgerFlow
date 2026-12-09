@@ -9,6 +9,11 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { useState } from 'react';
+import {
+  QuickAddCustomerModal,
+  QuickAddProductModal,
+  QuickAddSupplierModal,
+} from '../../components/quick-add';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader, StatusBadge } from '../../components/ui/Card';
@@ -20,6 +25,7 @@ import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { Customer, PaginatedData, Product, SalesInvoice, Supplier } from '../../types/api';
 import { formatCurrency, formatDate, todayIso } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 export type SalesExtensionSection = 'auto-billing' | 'job-work' | 'e-invoice';
 
@@ -55,12 +61,21 @@ interface EInvoiceRow extends SalesInvoice {
 }
 
 export function SalesExtensionsPage({ section }: { section: SalesExtensionSection }) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, hasPermission } = useAuth();
   const { showToast } = useToast();
   const qc = useQueryClient();
   const currency = activeOrg?.currency || 'INR';
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [custQuickOpen, setCustQuickOpen] = useState(false);
+  const [custInitialName, setCustInitialName] = useState('');
+  const [supQuickOpen, setSupQuickOpen] = useState(false);
+  const [supInitialName, setSupInitialName] = useState('');
+  const [prodQuickOpen, setProdQuickOpen] = useState(false);
+  const [prodInitialName, setProdInitialName] = useState('');
+  const [extraCustomers, setExtraCustomers] = useState<Customer[]>([]);
+  const [extraSuppliers, setExtraSuppliers] = useState<Supplier[]>([]);
+  const [extraProducts, setExtraProducts] = useState<Product[]>([]);
 
   // Auto-billing state
   const [schedName, setSchedName] = useState('');
@@ -276,9 +291,22 @@ export function SalesExtensionsPage({ section }: { section: SalesExtensionSectio
           <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Create Auto-Billing Schedule">
             <div className="space-y-3">
               <Input label="Schedule Name" value={schedName} onChange={(e) => setSchedName(e.target.value)} />
-              <Select label="Customer" value={schedCustId} onChange={(e) => setSchedCustId(e.target.value)}>
+              <Select
+                label="Customer"
+                value={schedCustId}
+                onChange={(e) => setSchedCustId(e.target.value)}
+                addNewLabel="Add New Customer"
+                onAddNew={
+                  hasPermission('customers:manage')
+                    ? (q) => {
+                        setCustInitialName(q);
+                        setCustQuickOpen(true);
+                      }
+                    : undefined
+                }
+              >
                 <option value="">Select Customer...</option>
-                {(customersQ.data?.items ?? []).map((c) => (
+                {mergeCreated(customersQ.data?.items, extraCustomers).map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </Select>
@@ -293,9 +321,22 @@ export function SalesExtensionsPage({ section }: { section: SalesExtensionSectio
               </div>
               <div className="grid grid-cols-3 gap-3">
                 <div className="col-span-2">
-                  <Select label="Recurring Item" value={schedProdId} onChange={(e) => setSchedProdId(e.target.value)}>
+                  <Select
+                    label="Recurring Item"
+                    value={schedProdId}
+                    onChange={(e) => setSchedProdId(e.target.value)}
+                    addNewLabel="Add New Product"
+                    onAddNew={
+                      hasPermission('products:create')
+                        ? (q) => {
+                            setProdInitialName(q);
+                            setProdQuickOpen(true);
+                          }
+                        : undefined
+                    }
+                  >
                     <option value="">Select Product...</option>
-                    {(productsQ.data?.items ?? []).map((p) => (
+                    {mergeCreated(productsQ.data?.items, extraProducts).map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                   </Select>
@@ -391,9 +432,32 @@ export function SalesExtensionsPage({ section }: { section: SalesExtensionSectio
                   <option value="customer">Customer</option>
                 </Select>
               </div>
-              <Select label="Party" value={jwPartyId} onChange={(e) => setJwPartyId(e.target.value)}>
+              <Select
+                label="Party"
+                value={jwPartyId}
+                onChange={(e) => setJwPartyId(e.target.value)}
+                addNewLabel={jwPartyType === 'supplier' ? 'Add New Supplier' : 'Add New Customer'}
+                onAddNew={
+                  jwPartyType === 'supplier'
+                    ? hasPermission('suppliers:manage')
+                      ? (q) => {
+                          setSupInitialName(q);
+                          setSupQuickOpen(true);
+                        }
+                      : undefined
+                    : hasPermission('customers:manage')
+                      ? (q) => {
+                          setCustInitialName(q);
+                          setCustQuickOpen(true);
+                        }
+                      : undefined
+                }
+              >
                 <option value="">Select Party...</option>
-                {(jwPartyType === 'supplier' ? suppliersQ.data?.items : customersQ.data?.items)?.map((p) => (
+                {(jwPartyType === 'supplier'
+                  ? mergeCreated(suppliersQ.data?.items, extraSuppliers)
+                  : mergeCreated(customersQ.data?.items, extraCustomers)
+                ).map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
               </Select>
@@ -504,6 +568,35 @@ export function SalesExtensionsPage({ section }: { section: SalesExtensionSectio
           </Card>
         </>
       )}
+
+      <QuickAddCustomerModal
+        open={custQuickOpen}
+        onClose={() => setCustQuickOpen(false)}
+        initialName={custInitialName}
+        onCreated={(cust) => {
+          setExtraCustomers((p) => [...p, cust]);
+          if (section === 'auto-billing') setSchedCustId(cust.id);
+          if (section === 'job-work' && jwPartyType === 'customer') setJwPartyId(cust.id);
+        }}
+      />
+      <QuickAddSupplierModal
+        open={supQuickOpen}
+        onClose={() => setSupQuickOpen(false)}
+        initialName={supInitialName}
+        onCreated={(sup) => {
+          setExtraSuppliers((p) => [...p, sup]);
+          if (section === 'job-work' && jwPartyType === 'supplier') setJwPartyId(sup.id);
+        }}
+      />
+      <QuickAddProductModal
+        open={prodQuickOpen}
+        onClose={() => setProdQuickOpen(false)}
+        initialName={prodInitialName}
+        onCreated={(prod) => {
+          setExtraProducts((p) => [...p, prod]);
+          setSchedProdId(prod.id);
+        }}
+      />
     </div>
   );
 }

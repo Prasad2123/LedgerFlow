@@ -26,6 +26,9 @@ export const users = pgTable('users', {
   phone: varchar('phone', { length: 30 }),
   emailVerified: boolean('email_verified').notNull().default(false),
   isActive: boolean('is_active').notNull().default(true),
+  platformRole: varchar('platform_role', { length: 30 }).notNull().default('USER'),
+  passwordHash: text('password_hash'),
+  lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
   mustChangePassword: boolean('must_change_password').notNull().default(false),
   passwordUpdatedAt: timestamp('password_updated_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -288,6 +291,9 @@ export const products = pgTable('products', {
     .notNull()
     .references(() => organizations.id, { onDelete: 'cascade' }),
   categoryId: uuid('category_id').references(() => productCategories.id),
+  preferredSupplierId: uuid('preferred_supplier_id').references(() => suppliers.id, {
+    onDelete: 'set null',
+  }),
   unitId: uuid('unit_id')
     .notNull()
     .references(() => units.id),
@@ -299,7 +305,7 @@ export const products = pgTable('products', {
   trackBatches: boolean('track_batches').notNull().default(false),
   description: text('description'),
   purchasePrice: numeric('purchase_price', { precision: 14, scale: 4 }).notNull().default('0'),
-  sellingPrice: numeric('selling_price', { precision: 14, scale: 4 }).notNull().default('0'),
+  sellingPrice: numeric('selling_price', { precision: 14, scale: 4 }),
   taxRate: numeric('tax_rate', { precision: 7, scale: 4 }).notNull().default('0'),
   isTaxExempt: boolean('is_tax_exempt').notNull().default(false),
   openingStock: numeric('opening_stock', { precision: 14, scale: 4 }).notNull().default('0'),
@@ -325,7 +331,7 @@ export const productVariants = pgTable('product_variants', {
   barcode: varchar('barcode', { length: 120 }),
   attributes: jsonb('attributes').notNull().default({}),
   purchasePrice: numeric('purchase_price', { precision: 14, scale: 4 }).notNull().default('0'),
-  sellingPrice: numeric('selling_price', { precision: 14, scale: 4 }).notNull().default('0'),
+  sellingPrice: numeric('selling_price', { precision: 14, scale: 4 }),
   minStockLevel: numeric('min_stock_level', { precision: 14, scale: 4 }).notNull().default('0'),
   status: varchar('status', { length: 30 }).notNull().default('active'),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),

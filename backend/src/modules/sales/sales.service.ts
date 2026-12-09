@@ -366,7 +366,7 @@ export class SalesService {
         priceListMap.get(key) ?? (variant ? priceListMap.get(`${prod.id}:base`) : undefined);
 
       const defaultSellPrice =
-        priceOverride ?? variant?.sellingPrice ?? prod.sellingPrice;
+        priceOverride ?? variant?.sellingPrice ?? prod.sellingPrice ?? '0';
       const avgBalCost = balMap.get(key);
       const effectiveCost =
         avgBalCost && Number(avgBalCost) > 0

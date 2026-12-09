@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Barcode, Plus, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { QuickAddWarehouseModal } from '../../components/quick-add';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader, StatusBadge } from '../../components/ui/Card';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
@@ -12,7 +13,8 @@ import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { PaginatedData, Product, ProductBatch, ProductVariant, Warehouse } from '../../types/api';
-import { formatCurrency, formatDate, formatNumber } from '../../utils/format';
+import { formatCurrency, formatDate, formatNumber, formatSellingPrice } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 interface WarehouseStockRow {
   id: string;
@@ -66,6 +68,9 @@ export function ProductDetailPage() {
   const [adjType, setAdjType] = useState<'positive' | 'negative'>('positive');
   const [adjQty, setAdjQty] = useState('1');
   const [adjRemarks, setAdjRemarks] = useState('');
+  const [whQuickOpen, setWhQuickOpen] = useState(false);
+  const [whInitialName, setWhInitialName] = useState('');
+  const [extraWarehouses, setExtraWarehouses] = useState<Warehouse[]>([]);
 
   const [varOpen, setVarOpen] = useState(false);
   const [varName, setVarName] = useState('');
@@ -258,7 +263,7 @@ export function ProductDetailPage() {
           <Card className="p-4">
             <p className="text-xs text-ink-secondary">Selling Price</p>
             <p className="text-xl font-semibold text-ink mt-1">
-              {formatCurrency(p.sellingPrice, currency)}
+              {formatSellingPrice(p.sellingPrice, currency)}
             </p>
           </Card>
           <Card className="p-4">
@@ -387,7 +392,7 @@ export function ProductDetailPage() {
                         {formatCurrency(v.purchasePrice, currency)}
                       </td>
                       <td className="py-2 px-3 text-right">
-                        {formatCurrency(v.sellingPrice, currency)}
+                        {formatSellingPrice(v.sellingPrice, currency)}
                       </td>
                       <td className="py-2 pl-3 text-right font-semibold">
                         {formatNumber(v.currentStock ?? 0)}
@@ -449,9 +454,22 @@ export function ProductDetailPage() {
 
       <Modal open={adjOpen} onClose={() => setAdjOpen(false)} title="Adjust Stock">
         <div className="space-y-4">
-          <Select label="Warehouse" value={adjWhId} onChange={(e) => setAdjWhId(e.target.value)}>
+          <Select
+            label="Warehouse"
+            value={adjWhId}
+            onChange={(e) => setAdjWhId(e.target.value)}
+            addNewLabel="Add New Warehouse"
+            onAddNew={
+              hasPermission('warehouses:manage')
+                ? (q) => {
+                    setWhInitialName(q);
+                    setWhQuickOpen(true);
+                  }
+                : undefined
+            }
+          >
             <option value="">Default Warehouse</option>
-            {warehousesQ.data?.map((w) => (
+            {mergeCreated(warehousesQ.data, extraWarehouses).map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name} ({w.code})
               </option>
@@ -522,10 +540,10 @@ export function ProductDetailPage() {
               onChange={(e) => setVarCost(e.target.value)}
             />
             <Input
-              label="Selling Price"
+              label="Selling Price (Optional)"
               type="number"
               step="0.01"
-              placeholder={p?.sellingPrice}
+              placeholder={p?.sellingPrice || 'Leave blank to set during billing'}
               value={varPrice}
               onChange={(e) => setVarPrice(e.target.value)}
             />
@@ -552,6 +570,16 @@ export function ProductDetailPage() {
           </div>
         </div>
       </Modal>
+
+      <QuickAddWarehouseModal
+        open={whQuickOpen}
+        onClose={() => setWhQuickOpen(false)}
+        initialName={whInitialName}
+        onCreated={(wh) => {
+          setExtraWarehouses((p) => [...p, wh]);
+          setAdjWhId(wh.id);
+        }}
+      />
     </div>
   );
 }

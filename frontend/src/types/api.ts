@@ -29,6 +29,7 @@ export interface UserProfile {
   fullName: string;
   emailVerified: boolean;
   mustChangePassword?: boolean;
+  role?: 'USER' | 'SUPER_ADMIN';
 }
 
 export interface OrganizationMembershipSummary {
@@ -46,6 +47,7 @@ export interface OrganizationMembershipSummary {
 
 export interface AuthMeData {
   user: UserProfile;
+  role?: 'USER' | 'SUPER_ADMIN';
   memberships: OrganizationMembershipSummary[];
   activeOrganizationId: string | null;
   roles: string[];
@@ -61,11 +63,13 @@ export interface Product {
   description: string | null;
   categoryId: string | null;
   categoryName: string | null;
+  preferredSupplierId?: string | null;
+  preferredSupplierName?: string | null;
   unitId: string;
   unitName: string;
   unitShortName: string;
   purchasePrice: string;
-  sellingPrice: string;
+  sellingPrice: string | null;
   taxRate: string;
   isTaxExempt: boolean;
   openingStock: string;
@@ -258,7 +262,7 @@ export interface ProductVariant {
   barcode: string | null;
   attributes: Record<string, string>;
   purchasePrice: string;
-  sellingPrice: string;
+  sellingPrice: string | null;
   status: string;
   currentStock?: string;
 }

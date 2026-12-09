@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRightLeft, CheckCircle2, Eye, Plus, Send, Trash2, XCircle } from 'lucide-react';
 import { useState } from 'react';
+import { QuickAddProductModal, QuickAddWarehouseModal } from '../../components/quick-add';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
@@ -14,6 +15,7 @@ import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { PaginatedData, Product, Warehouse } from '../../types/api';
 import { formatDate } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 interface TransferRow {
   id: string;
@@ -62,6 +64,14 @@ export function TransfersPage() {
   const [lines, setLines] = useState<Array<{ productId: string; quantity: string }>>([
     { productId: '', quantity: '1' },
   ]);
+  const [whQuickOpen, setWhQuickOpen] = useState(false);
+  const [whInitialName, setWhInitialName] = useState('');
+  const [whTarget, setWhTarget] = useState<'from' | 'to'>('from');
+  const [prodQuickOpen, setProdQuickOpen] = useState(false);
+  const [prodInitialName, setProdInitialName] = useState('');
+  const [pendingProdLineIdx, setPendingProdLineIdx] = useState<number | null>(null);
+  const [extraWarehouses, setExtraWarehouses] = useState<Warehouse[]>([]);
+  const [extraProducts, setExtraProducts] = useState<Product[]>([]);
 
   const listQ = useQuery({
     queryKey: ['transfers', page, statusFilter],
@@ -254,9 +264,19 @@ export function TransfersPage() {
               required
               value={fromWarehouseId}
               onChange={(e) => setFromWarehouseId(e.target.value)}
+              addNewLabel="Add New Warehouse"
+              onAddNew={
+                hasPermission('warehouses:manage')
+                  ? (q) => {
+                      setWhTarget('from');
+                      setWhInitialName(q);
+                      setWhQuickOpen(true);
+                    }
+                  : undefined
+              }
             >
               <option value="">Select source...</option>
-              {warehouses.map((w) => (
+              {mergeCreated(warehouses, extraWarehouses).map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name} ({w.code})
                 </option>
@@ -267,9 +287,19 @@ export function TransfersPage() {
               required
               value={toWarehouseId}
               onChange={(e) => setToWarehouseId(e.target.value)}
+              addNewLabel="Add New Warehouse"
+              onAddNew={
+                hasPermission('warehouses:manage')
+                  ? (q) => {
+                      setWhTarget('to');
+                      setWhInitialName(q);
+                      setWhQuickOpen(true);
+                    }
+                  : undefined
+              }
             >
               <option value="">Select destination...</option>
-              {warehouses
+              {mergeCreated(warehouses, extraWarehouses)
                 .filter((w) => w.id !== fromWarehouseId)
                 .map((w) => (
                   <option key={w.id} value={w.id}>
@@ -301,9 +331,19 @@ export function TransfersPage() {
                         p.map((x, i) => (i === idx ? { ...x, productId: e.target.value } : x)),
                       )
                     }
+                    addNewLabel="Add New Product"
+                    onAddNew={
+                      hasPermission('products:create')
+                        ? (q) => {
+                            setProdInitialName(q);
+                            setPendingProdLineIdx(idx);
+                            setProdQuickOpen(true);
+                          }
+                        : undefined
+                    }
                   >
                     <option value="">Select product...</option>
-                    {products.map((prod) => (
+                    {mergeCreated(products, extraProducts).map((prod) => (
                       <option key={prod.id} value={prod.id}>
                         {prod.name} ({prod.sku}) — Total Stock: {prod.currentStock}
                       </option>
@@ -417,6 +457,34 @@ export function TransfersPage() {
           </div>
         )}
       </Modal>
+
+      <QuickAddWarehouseModal
+        open={whQuickOpen}
+        onClose={() => setWhQuickOpen(false)}
+        initialName={whInitialName}
+        onCreated={(wh) => {
+          setExtraWarehouses((p) => [...p, wh]);
+          if (whTarget === 'from') setFromWarehouseId(wh.id);
+          else setToWarehouseId(wh.id);
+        }}
+      />
+      <QuickAddProductModal
+        open={prodQuickOpen}
+        onClose={() => {
+          setProdQuickOpen(false);
+          setPendingProdLineIdx(null);
+        }}
+        initialName={prodInitialName}
+        onCreated={(prod) => {
+          setExtraProducts((p) => [...p, prod]);
+          if (pendingProdLineIdx !== null) {
+            setLines((prev) =>
+              prev.map((x, i) => (i === pendingProdLineIdx ? { ...x, productId: prod.id } : x)),
+            );
+          }
+          setPendingProdLineIdx(null);
+        }}
+      />
     </div>
   );
 }

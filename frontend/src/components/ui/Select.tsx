@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Search } from 'lucide-react';
+import { Check, ChevronDown, Plus, Search } from 'lucide-react';
 
 export interface SelectOption {
   value: string;
@@ -27,6 +27,8 @@ interface SelectProps
   options?: SelectOption[];
   placeholder?: string;
   containerClassName?: string;
+  onAddNew?: (searchQuery: string) => void;
+  addNewLabel?: string;
 }
 
 function extractOptionsFromChildren(children: React.ReactNode): SelectOption[] {
@@ -85,6 +87,8 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
       placeholder,
       className = '',
       containerClassName = '',
+      onAddNew,
+      addNewLabel = 'Add New',
       children,
       onChange,
       onBlur,
@@ -157,13 +161,26 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     );
 
     const showSearch =
-      searchable !== undefined ? searchable : parsedOptions.length >= 8;
+      searchable !== undefined
+        ? searchable
+        : Boolean(onAddNew) || parsedOptions.length >= 8;
+
+    const addNewEntityName = useMemo(() => {
+      const stripped = addNewLabel.replace(/^add\s+new\s+/i, '').replace(/^add\s+/i, '').trim();
+      return stripped || 'item';
+    }, [addNewLabel]);
 
     const filteredOptions = useMemo(() => {
       if (!showSearch || !searchQuery.trim()) return parsedOptions;
       const q = searchQuery.trim().toLowerCase();
       return parsedOptions.filter((o) => o.label.toLowerCase().includes(q));
     }, [parsedOptions, showSearch, searchQuery]);
+
+    const hasExactQueryMatch = useMemo(() => {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return false;
+      return parsedOptions.some((o) => o.value !== '' && o.label.toLowerCase() === q);
+    }, [parsedOptions, searchQuery]);
 
     const closeDropdown = useCallback(() => {
       setOpen(false);
@@ -508,6 +525,28 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
                   })
                 )}
               </ul>
+
+              {onAddNew && (
+                <div className="border-t border-line bg-surface-subtle/60 p-1.5">
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      const query = searchQuery.trim();
+                      closeDropdown();
+                      onAddNew(query);
+                    }}
+                    className="w-full px-2.5 py-2 rounded-md text-left text-xs sm:text-sm font-medium text-brand hover:bg-brand-light/60 flex items-center gap-2 transition-colors"
+                  >
+                    <Plus className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                    <span className="truncate">
+                      {searchQuery.trim() && !hasExactQueryMatch
+                        ? `Add "${searchQuery.trim()}" as new ${addNewEntityName.toLowerCase()}`
+                        : addNewLabel}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>,
             document.body,
           )}

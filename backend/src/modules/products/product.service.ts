@@ -5,6 +5,7 @@ import {
   products,
   productVariants,
   stockBalances,
+  suppliers,
   units,
   warehouses,
 } from '../../database/schema.js';
@@ -22,9 +23,10 @@ export interface ProductInput {
   hsnSac?: string | null;
   description?: string | null;
   categoryId?: string | null;
+  preferredSupplierId?: string | null;
   unitId: string;
   purchasePrice: number;
-  sellingPrice: number;
+  sellingPrice?: number | null;
   taxRate: number;
   isTaxExempt?: boolean;
   openingStock?: number;
@@ -144,6 +146,8 @@ export class ProductService {
           description: products.description,
           categoryId: products.categoryId,
           categoryName: productCategories.name,
+          preferredSupplierId: products.preferredSupplierId,
+          preferredSupplierName: suppliers.name,
           unitId: products.unitId,
           unitName: units.name,
           unitShortName: units.shortName,
@@ -163,6 +167,7 @@ export class ProductService {
         })
         .from(products)
         .leftJoin(productCategories, eq(productCategories.id, products.categoryId))
+        .leftJoin(suppliers, eq(suppliers.id, products.preferredSupplierId))
         .innerJoin(units, eq(units.id, products.unitId))
         .leftJoin(stockAgg, eq(stockAgg.productId, products.id))
         .where(whereClause)
@@ -320,6 +325,8 @@ export class ProductService {
           description: products.description,
           categoryId: products.categoryId,
           categoryName: productCategories.name,
+          preferredSupplierId: products.preferredSupplierId,
+          preferredSupplierName: suppliers.name,
           unitId: products.unitId,
           unitName: units.name,
           unitShortName: units.shortName,
@@ -339,6 +346,7 @@ export class ProductService {
         })
         .from(products)
         .leftJoin(productCategories, eq(productCategories.id, products.categoryId))
+        .leftJoin(suppliers, eq(suppliers.id, products.preferredSupplierId))
         .innerJoin(units, eq(units.id, products.unitId))
         .leftJoin(stockAgg, eq(stockAgg.productId, products.id))
         .where(and(eq(products.id, productId), eq(products.organizationId, organizationId)))
@@ -429,6 +437,21 @@ export class ProductService {
         if (!catRow) throw new BadRequestError('Invalid category selected');
       }
 
+      if (input.preferredSupplierId) {
+        const [supRow] = await tx
+          .select({ id: suppliers.id })
+          .from(suppliers)
+          .where(
+            and(
+              eq(suppliers.id, input.preferredSupplierId),
+              eq(suppliers.organizationId, organizationId),
+              isNull(suppliers.deletedAt),
+            ),
+          )
+          .limit(1);
+        if (!supRow) throw new BadRequestError('Invalid supplier selected');
+      }
+
       const openingQty = dec(input.openingStock ?? 0);
 
       const [created] = await tx
@@ -436,6 +459,7 @@ export class ProductService {
         .values({
           organizationId,
           categoryId: input.categoryId || null,
+          preferredSupplierId: input.preferredSupplierId || null,
           unitId: input.unitId,
           name: input.name,
           sku: input.sku,
@@ -443,7 +467,10 @@ export class ProductService {
           hsnSac: input.hsnSac || null,
           description: input.description || null,
           purchasePrice: round4(input.purchasePrice),
-          sellingPrice: round4(input.sellingPrice),
+          sellingPrice:
+            input.sellingPrice !== undefined && input.sellingPrice !== null
+              ? round4(input.sellingPrice)
+              : null,
           taxRate: round4(input.isTaxExempt ? 0 : input.taxRate),
           isTaxExempt: Boolean(input.isTaxExempt),
           openingStock: round4(openingQty),
@@ -531,6 +558,21 @@ export class ProductService {
         }
       }
 
+      if (input.preferredSupplierId) {
+        const [supRow] = await tx
+          .select({ id: suppliers.id })
+          .from(suppliers)
+          .where(
+            and(
+              eq(suppliers.id, input.preferredSupplierId),
+              eq(suppliers.organizationId, organizationId),
+              isNull(suppliers.deletedAt),
+            ),
+          )
+          .limit(1);
+        if (!supRow) throw new BadRequestError('Invalid supplier selected');
+      }
+
       const patch: Record<string, unknown> = { updatedAt: new Date() };
       if (input.name !== undefined) patch.name = input.name;
       if (input.sku !== undefined) patch.sku = input.sku;
@@ -538,9 +580,14 @@ export class ProductService {
       if (input.hsnSac !== undefined) patch.hsnSac = input.hsnSac || null;
       if (input.description !== undefined) patch.description = input.description || null;
       if (input.categoryId !== undefined) patch.categoryId = input.categoryId || null;
+      if (input.preferredSupplierId !== undefined) {
+        patch.preferredSupplierId = input.preferredSupplierId || null;
+      }
       if (input.unitId !== undefined) patch.unitId = input.unitId;
       if (input.purchasePrice !== undefined) patch.purchasePrice = round4(input.purchasePrice);
-      if (input.sellingPrice !== undefined) patch.sellingPrice = round4(input.sellingPrice);
+      if (input.sellingPrice !== undefined) {
+        patch.sellingPrice = input.sellingPrice === null ? null : round4(input.sellingPrice);
+      }
       if (input.isTaxExempt !== undefined) patch.isTaxExempt = input.isTaxExempt;
       if (input.taxRate !== undefined) {
         patch.taxRate = round4(input.isTaxExempt ? 0 : input.taxRate);
@@ -718,7 +765,12 @@ export class ProductService {
           barcode: input.barcode || null,
           attributes: input.attributes ?? {},
           purchasePrice: round4(input.purchasePrice ?? prod.purchasePrice),
-          sellingPrice: round4(input.sellingPrice ?? prod.sellingPrice),
+          sellingPrice:
+            input.sellingPrice !== undefined
+              ? input.sellingPrice === null
+                ? null
+                : round4(input.sellingPrice)
+              : prod.sellingPrice,
         })
         .returning();
 
@@ -795,8 +847,8 @@ export class ProductService {
       if (input.purchasePrice !== undefined && input.purchasePrice !== null) {
         patch.purchasePrice = round4(input.purchasePrice);
       }
-      if (input.sellingPrice !== undefined && input.sellingPrice !== null) {
-        patch.sellingPrice = round4(input.sellingPrice);
+      if (input.sellingPrice !== undefined) {
+        patch.sellingPrice = input.sellingPrice === null ? null : round4(input.sellingPrice);
       }
       if (input.isActive !== undefined) patch.status = input.isActive ? 'active' : 'inactive';
 

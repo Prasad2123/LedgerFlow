@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { QuickAddSupplierModal } from '../../components/quick-add';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader, StatusBadge } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
@@ -11,15 +12,19 @@ import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { PaginatedData, PaymentRecord, Purchase, Supplier } from '../../types/api';
 import { formatCurrency, formatDate, todayIso } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 export function SupplierPayoutsPage({ initialMode = 'payouts' }: { initialMode?: 'payouts' | 'refunds' }) {
-  const { activeOrg } = useAuth();
+  const { activeOrg, hasPermission } = useAuth();
   const { showToast } = useToast();
   const qc = useQueryClient();
   const currency = activeOrg?.currency || 'INR';
 
   const [tab, setTab] = useState<'payouts' | 'refunds'>(initialMode);
   const [modalOpen, setModalOpen] = useState(false);
+  const [supQuickOpen, setSupQuickOpen] = useState(false);
+  const [supInitialName, setSupInitialName] = useState('');
+  const [extraSuppliers, setExtraSuppliers] = useState<Supplier[]>([]);
 
   const [supplierId, setSupplierId] = useState('');
   const [purchaseId, setPurchaseId] = useState('');
@@ -177,9 +182,22 @@ export function SupplierPayoutsPage({ initialMode = 'payouts' }: { initialMode?:
               ))}
             </Select>
           )}
-          <Select label="Supplier" value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+          <Select
+            label="Supplier"
+            value={supplierId}
+            onChange={(e) => setSupplierId(e.target.value)}
+            addNewLabel="Add New Supplier"
+            onAddNew={
+              hasPermission('suppliers:manage')
+                ? (q) => {
+                    setSupInitialName(q);
+                    setSupQuickOpen(true);
+                  }
+                : undefined
+            }
+          >
             <option value="">Select Supplier...</option>
-            {(suppliersQ.data?.items ?? []).map((s) => (
+            {mergeCreated(suppliersQ.data?.items, extraSuppliers).map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
             ))}
           </Select>
@@ -210,6 +228,16 @@ export function SupplierPayoutsPage({ initialMode = 'payouts' }: { initialMode?:
           </div>
         </div>
       </Modal>
+
+      <QuickAddSupplierModal
+        open={supQuickOpen}
+        onClose={() => setSupQuickOpen(false)}
+        initialName={supInitialName}
+        onCreated={(sup) => {
+          setExtraSuppliers((p) => [...p, sup]);
+          setSupplierId(sup.id);
+        }}
+      />
     </div>
   );
 }

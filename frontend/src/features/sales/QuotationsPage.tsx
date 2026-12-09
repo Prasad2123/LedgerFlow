@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Eye, FileCheck, FileSpreadsheet, Plus, Send, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { QuickAddCustomerModal, QuickAddProductModal } from '../../components/quick-add';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
@@ -14,7 +15,8 @@ import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { Customer, PaginatedData, Product } from '../../types/api';
-import { formatCurrency, formatDate } from '../../utils/format';
+import { formatCurrency, formatDate, formatSellingPrice, hasSellingPrice } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 interface QuotationRow {
   id: string;
@@ -67,6 +69,13 @@ export function QuotationsPage() {
   const [lines, setLines] = useState<Array<{ productId: string; quantity: string; unitPrice: string }>>([
     { productId: '', quantity: '1', unitPrice: '' },
   ]);
+  const [custQuickOpen, setCustQuickOpen] = useState(false);
+  const [custInitialName, setCustInitialName] = useState('');
+  const [prodQuickOpen, setProdQuickOpen] = useState(false);
+  const [prodInitialName, setProdInitialName] = useState('');
+  const [pendingProdLineIdx, setPendingProdLineIdx] = useState<number | null>(null);
+  const [extraCustomers, setExtraCustomers] = useState<Customer[]>([]);
+  const [extraProducts, setExtraProducts] = useState<Product[]>([]);
 
   const listQ = useQuery({
     queryKey: ['quotations', page, search, statusFilter],
@@ -296,9 +305,22 @@ export function QuotationsPage() {
           }}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Select label="Customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+            <Select
+              label="Customer"
+              value={customerId}
+              onChange={(e) => setCustomerId(e.target.value)}
+              addNewLabel="Add New Customer"
+              onAddNew={
+                hasPermission('customers:manage')
+                  ? (q) => {
+                      setCustInitialName(q);
+                      setCustQuickOpen(true);
+                    }
+                  : undefined
+              }
+            >
               <option value="">Walk-in Customer</option>
-              {(customersQ.data?.items ?? []).map((c) => (
+              {mergeCreated(customersQ.data?.items, extraCustomers).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
@@ -330,20 +352,34 @@ export function QuotationsPage() {
                   <Select
                     value={line.productId}
                     onChange={(e) => {
-                      const prod = products.find((pr) => pr.id === e.target.value);
+                      const prod = mergeCreated(products, extraProducts).find((pr) => pr.id === e.target.value);
                       setLines((p) =>
                         p.map((x, i) =>
                           i === idx
-                            ? { ...x, productId: e.target.value, unitPrice: prod ? prod.sellingPrice : '' }
+                            ? {
+                                ...x,
+                                productId: e.target.value,
+                                unitPrice: prod && hasSellingPrice(prod.sellingPrice) ? String(prod.sellingPrice) : '',
+                              }
                             : x,
                         ),
                       );
                     }}
+                    addNewLabel="Add New Product"
+                    onAddNew={
+                      hasPermission('products:create')
+                        ? (q) => {
+                            setProdInitialName(q);
+                            setPendingProdLineIdx(idx);
+                            setProdQuickOpen(true);
+                          }
+                        : undefined
+                    }
                   >
                     <option value="">Select product...</option>
-                    {products.map((pr) => (
+                    {mergeCreated(products, extraProducts).map((pr) => (
                       <option key={pr.id} value={pr.id}>
-                        {pr.name} ({pr.sku}) — {formatCurrency(pr.sellingPrice, currency)}
+                        {pr.name} ({pr.sku}) — {formatSellingPrice(pr.sellingPrice, currency)}
                       </option>
                     ))}
                   </Select>
@@ -486,6 +522,41 @@ export function QuotationsPage() {
           </div>
         )}
       </Modal>
+
+      <QuickAddCustomerModal
+        open={custQuickOpen}
+        onClose={() => setCustQuickOpen(false)}
+        initialName={custInitialName}
+        onCreated={(cust) => {
+          setExtraCustomers((p) => [...p, cust]);
+          setCustomerId(cust.id);
+        }}
+      />
+      <QuickAddProductModal
+        open={prodQuickOpen}
+        onClose={() => {
+          setProdQuickOpen(false);
+          setPendingProdLineIdx(null);
+        }}
+        initialName={prodInitialName}
+        onCreated={(prod) => {
+          setExtraProducts((p) => [...p, prod]);
+          if (pendingProdLineIdx !== null) {
+            setLines((prev) =>
+              prev.map((x, i) =>
+                i === pendingProdLineIdx
+                  ? {
+                      ...x,
+                      productId: prod.id,
+                      unitPrice: hasSellingPrice(prod.sellingPrice) ? String(prod.sellingPrice) : '',
+                    }
+                  : x,
+              ),
+            );
+          }
+          setPendingProdLineIdx(null);
+        }}
+      />
     </div>
   );
 }

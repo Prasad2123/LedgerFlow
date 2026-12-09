@@ -310,7 +310,7 @@ export class ReportsService {
         .select({
           count: sql<number>`count(*)::int`,
           totalStockValue: sql<string>`COALESCE(SUM(CASE WHEN COALESCE(${stockAgg.weightedVal}, 0) > 0 THEN ${stockAgg.weightedVal} ELSE GREATEST(COALESCE(${stockAgg.totalQty}, 0), 0) * ${products.purchasePrice} END), 0)::numeric(14,2)`,
-          totalRetailValue: sql<string>`COALESCE(SUM(GREATEST(COALESCE(${stockAgg.totalQty}, 0), 0) * ${products.sellingPrice}), 0)::numeric(14,2)`,
+          totalRetailValue: sql<string>`COALESCE(SUM(GREATEST(COALESCE(${stockAgg.totalQty}, 0), 0) * COALESCE(${products.sellingPrice}, 0)), 0)::numeric(14,2)`,
         })
         .from(products)
         .leftJoin(stockAgg, eq(stockAgg.productId, products.id))
@@ -361,7 +361,7 @@ export class ReportsService {
                COALESCE(SUM(sb.quantity), 0)::numeric(14,2) AS total_units,
                COALESCE(SUM(sb.in_transit_quantity), 0)::numeric(14,2) AS in_transit_units,
                COALESCE(SUM(GREATEST(sb.quantity, 0) * CASE WHEN sb.avg_cost > 0 THEN sb.avg_cost ELSE p.purchase_price END), 0)::numeric(14,2) AS cost_valuation,
-               COALESCE(SUM(GREATEST(sb.quantity, 0) * p.selling_price), 0)::numeric(14,2) AS retail_valuation
+               COALESCE(SUM(GREATEST(sb.quantity, 0) * COALESCE(p.selling_price, 0)), 0)::numeric(14,2) AS retail_valuation
         FROM warehouses w
         LEFT JOIN stock_balances sb ON sb.warehouse_id = w.id AND sb.organization_id = w.organization_id
         LEFT JOIN products p ON p.id = sb.product_id

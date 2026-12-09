@@ -10,6 +10,8 @@ import { createAuthenticateMiddleware } from './middleware/authenticate.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { apiRateLimiter } from './middleware/rateLimiters.js';
 import { createResolveOrganizationMiddleware } from './middleware/resolveOrganization.js';
+import { requireSuperAdmin } from './middleware/requireSuperAdmin.js';
+import { createAdminRouter } from './modules/admin/admin.routes.js';
 import { createApprovalRouter } from './modules/approvals/approval.routes.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createBooksRouter } from './modules/books/books.routes.js';
@@ -154,6 +156,9 @@ export function createApp(deps: AppDependencies): Express {
 
   // Auth routes
   v1.use('/auth', createAuthRouter(deps.authProvider, deps.dbProvider));
+
+  // Platform Super Admin Bird's-Eye View routes (strictly excluded from tenant ERP workspace)
+  v1.use('/admin', authenticate, requireSuperAdmin, createAdminRouter(deps.dbProvider));
 
   // Tenant-scoped routes (require authenticated user + active organization membership)
   v1.use(

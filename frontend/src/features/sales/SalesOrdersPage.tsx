@@ -2,6 +2,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Eye, FileSpreadsheet, Plus, Trash2, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  QuickAddCustomerModal,
+  QuickAddProductModal,
+  QuickAddWarehouseModal,
+} from '../../components/quick-add';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
@@ -14,7 +19,8 @@ import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { Customer, PaginatedData, Product, Warehouse } from '../../types/api';
-import { formatCurrency, formatDate } from '../../utils/format';
+import { formatCurrency, formatDate, hasSellingPrice } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 interface SalesOrderRow {
   id: string;
@@ -64,6 +70,16 @@ export function SalesOrdersPage() {
   const [lines, setLines] = useState<Array<{ productId: string; quantity: string; unitPrice: string }>>([
     { productId: '', quantity: '1', unitPrice: '' },
   ]);
+  const [custQuickOpen, setCustQuickOpen] = useState(false);
+  const [custInitialName, setCustInitialName] = useState('');
+  const [whQuickOpen, setWhQuickOpen] = useState(false);
+  const [whInitialName, setWhInitialName] = useState('');
+  const [prodQuickOpen, setProdQuickOpen] = useState(false);
+  const [prodInitialName, setProdInitialName] = useState('');
+  const [pendingProdLineIdx, setPendingProdLineIdx] = useState<number | null>(null);
+  const [extraCustomers, setExtraCustomers] = useState<Customer[]>([]);
+  const [extraWarehouses, setExtraWarehouses] = useState<Warehouse[]>([]);
+  const [extraProducts, setExtraProducts] = useState<Product[]>([]);
 
   const listQ = useQuery({
     queryKey: ['sales-orders', page, search, statusFilter],
@@ -262,17 +278,43 @@ export function SalesOrdersPage() {
           }}
         >
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <Select label="Customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+            <Select
+              label="Customer"
+              value={customerId}
+              onChange={(e) => setCustomerId(e.target.value)}
+              addNewLabel="Add New Customer"
+              onAddNew={
+                hasPermission('customers:manage')
+                  ? (q) => {
+                      setCustInitialName(q);
+                      setCustQuickOpen(true);
+                    }
+                  : undefined
+              }
+            >
               <option value="">Walk-in Customer</option>
-              {(customersQ.data?.items ?? []).map((c) => (
+              {mergeCreated(customersQ.data?.items, extraCustomers).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
             </Select>
-            <Select label="Warehouse" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+            <Select
+              label="Warehouse"
+              value={warehouseId}
+              onChange={(e) => setWarehouseId(e.target.value)}
+              addNewLabel="Add New Warehouse"
+              onAddNew={
+                hasPermission('warehouses:manage')
+                  ? (q) => {
+                      setWhInitialName(q);
+                      setWhQuickOpen(true);
+                    }
+                  : undefined
+              }
+            >
               <option value="">Default Warehouse</option>
-              {(warehousesQ.data ?? []).map((w) => (
+              {mergeCreated(warehousesQ.data, extraWarehouses).map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name}
                 </option>
@@ -304,18 +346,32 @@ export function SalesOrdersPage() {
                   <Select
                     value={line.productId}
                     onChange={(e) => {
-                      const prod = products.find((pr) => pr.id === e.target.value);
+                      const prod = mergeCreated(products, extraProducts).find((pr) => pr.id === e.target.value);
                       setLines((p) =>
                         p.map((x, i) =>
                           i === idx
-                            ? { ...x, productId: e.target.value, unitPrice: prod ? prod.sellingPrice : '' }
+                            ? {
+                                ...x,
+                                productId: e.target.value,
+                                unitPrice: prod && hasSellingPrice(prod.sellingPrice) ? String(prod.sellingPrice) : '',
+                              }
                             : x,
                         ),
                       );
                     }}
+                    addNewLabel="Add New Product"
+                    onAddNew={
+                      hasPermission('products:create')
+                        ? (q) => {
+                            setProdInitialName(q);
+                            setPendingProdLineIdx(idx);
+                            setProdQuickOpen(true);
+                          }
+                        : undefined
+                    }
                   >
                     <option value="">Select product...</option>
-                    {products.map((pr) => (
+                    {mergeCreated(products, extraProducts).map((pr) => (
                       <option key={pr.id} value={pr.id}>
                         {pr.name} ({pr.sku})
                       </option>
@@ -485,6 +541,50 @@ export function SalesOrdersPage() {
           </div>
         )}
       </Modal>
+
+      <QuickAddCustomerModal
+        open={custQuickOpen}
+        onClose={() => setCustQuickOpen(false)}
+        initialName={custInitialName}
+        onCreated={(cust) => {
+          setExtraCustomers((p) => [...p, cust]);
+          setCustomerId(cust.id);
+        }}
+      />
+      <QuickAddWarehouseModal
+        open={whQuickOpen}
+        onClose={() => setWhQuickOpen(false)}
+        initialName={whInitialName}
+        onCreated={(wh) => {
+          setExtraWarehouses((p) => [...p, wh]);
+          setWarehouseId(wh.id);
+        }}
+      />
+      <QuickAddProductModal
+        open={prodQuickOpen}
+        onClose={() => {
+          setProdQuickOpen(false);
+          setPendingProdLineIdx(null);
+        }}
+        initialName={prodInitialName}
+        onCreated={(prod) => {
+          setExtraProducts((p) => [...p, prod]);
+          if (pendingProdLineIdx !== null) {
+            setLines((prev) =>
+              prev.map((x, i) =>
+                i === pendingProdLineIdx
+                  ? {
+                      ...x,
+                      productId: prod.id,
+                      unitPrice: hasSellingPrice(prod.sellingPrice) ? String(prod.sellingPrice) : '',
+                    }
+                  : x,
+              ),
+            );
+          }
+          setPendingProdLineIdx(null);
+        }}
+      />
     </div>
   );
 }

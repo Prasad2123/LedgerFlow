@@ -7,7 +7,17 @@ import {
   Warehouse,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { FEATURES_MEGA_GROUPS } from '../../config/navigationCatalog';
 import { usePageSeo } from '../../utils/seo';
+
+const SECTION_ICONS: Record<string, typeof Boxes> = {
+  inventory: Boxes,
+  billing: FileText,
+  purchases: ShoppingBag,
+  warehouses: Warehouse,
+  reports: BarChart3,
+  team: Shield,
+};
 
 const SECTIONS = [
   {
@@ -106,7 +116,41 @@ export function FeaturesPage() {
 
       <section className="py-12">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-          {SECTIONS.map((sec) => {
+          {FEATURES_MEGA_GROUPS.map((grp) => {
+            const Icon = SECTION_ICONS[grp.sectionId] || Boxes;
+            return (
+              <div
+                key={grp.heading}
+                id={grp.sectionId}
+                className="scroll-mt-24 bg-surface border border-line rounded-xl p-6 sm:p-8 shadow-card"
+              >
+                <div className="flex items-start gap-4">
+                  <div className="w-10 h-10 rounded-lg bg-brand text-brand-on flex items-center justify-center shrink-0">
+                    <Icon className="h-5 w-5" strokeWidth={1.75} />
+                  </div>
+                  <div className="space-y-3 flex-1">
+                    <h2 className="text-xl font-semibold text-ink">{grp.heading}</h2>
+                    <p className="text-sm text-ink-secondary leading-relaxed">{grp.summary}</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-2">
+                      {grp.items.map((item) => {
+                        const ItemIcon = item.icon;
+                        return (
+                          <div
+                            key={item.label}
+                            className="text-sm text-ink flex items-center gap-2 p-2 rounded-md border border-line bg-surface-subtle/50"
+                          >
+                            <ItemIcon className="h-4 w-4 text-brand shrink-0" strokeWidth={1.75} />
+                            <span>{item.label}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {SECTIONS.filter((s) => s.id === 'warehouses').map((sec) => {
             const Icon = sec.icon;
             return (
               <div

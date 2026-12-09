@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,9 @@ import { Modal } from '../components/ui/Modal';
 import { Select } from '../components/ui/Select';
 import { ReportsPage } from '../features/reports/ReportsPage';
 import { FinancialStatementsPage } from '../features/reports/FinancialStatementsPage';
+import { SuperAdminPage } from '../features/admin/SuperAdminPage';
+import { QuickAddProductModal } from '../components/quick-add';
+import { formatSellingPrice, hasSellingPrice } from '../utils/format';
 import { SalesDocPage } from '../features/sales/SalesDocPage';
 import { JournalVouchersPage } from '../features/books/BooksWorkspacePages';
 import { ImportWizardPage } from '../features/settings/ImportWizardPage';
@@ -325,5 +328,117 @@ describe('LedgerFlow Frontend Foundation & Error Pages', () => {
     const tr = wrap(<TrashRecoveryPage />);
     expect(tr.getByRole('heading', { name: /Trash & Recovery/i })).toBeInTheDocument();
     tr.unmount();
+  });
+
+  it('renders full Features & Industries parity in mobile/tablet navigation drawer', async () => {
+    window.scrollTo = vi.fn();
+    const user = userEvent.setup();
+    renderAtRoute('/');
+
+    const openBtn = await screen.findByRole('button', { name: /Open navigation menu/i });
+    await user.click(openBtn);
+
+    const drawer = screen.getByRole('region', { name: /Mobile Navigation Drawer/i });
+    expect(drawer).toBeInTheDocument();
+    expect(drawer.className).toContain('overflow-y-auto');
+
+    // Expand Features accordion in mobile/tablet drawer and confirm every sidebar module appears
+    await user.click(within(drawer).getByRole('button', { name: /^Features$/i }));
+    expect(within(drawer).getByText('Counter POS')).toBeInTheDocument();
+    expect(within(drawer).getByText('GST Compliance')).toBeInTheDocument();
+    expect(within(drawer).getByText('Trash & Recovery')).toBeInTheDocument();
+    expect(within(drawer).getByText(/Explore complete feature directory/i)).toBeInTheDocument();
+
+    // Expand Industries accordion and confirm all vertical items render
+    await user.click(within(drawer).getByRole('button', { name: /^Industries$/i }));
+    expect(within(drawer).getByText('Garments & Textiles')).toBeInTheDocument();
+    expect(within(drawer).getByText('Electronics & Mobile Retailers')).toBeInTheDocument();
+  });
+
+  it('renders Business Visual Insights & Smart Decisions and Super Admin Profit-Share Leaderboard', () => {
+    const wrap = (node: React.ReactNode) => {
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      return render(
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <ToastProvider>
+              <AuthProvider>
+                <ThemeProvider>{node}</ThemeProvider>
+              </AuthProvider>
+            </ToastProvider>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    };
+
+    const rep = wrap(<ReportsPage initialTab="visual" />);
+    expect(rep.getByText('Smart Business Decisions')).toBeInTheDocument();
+    expect(rep.getByText('Revenue vs. Expenses vs. Net Profit')).toBeInTheDocument();
+    rep.unmount();
+
+    const adm = wrap(<SuperAdminPage section="profit-share" />);
+    expect(adm.getByRole('heading', { name: /Profit & Revenue Analytics/i })).toBeInTheDocument();
+    expect(adm.getByText('Business Profit-Share Leaderboard')).toBeInTheDocument();
+    adm.unmount();
+  });
+
+  it('supports Select inline + Add New action with search pre-fill and optional selling price formatting', async () => {
+    const user = userEvent.setup();
+    const onAddNew = vi.fn();
+
+    expect(hasSellingPrice(null)).toBe(false);
+    expect(hasSellingPrice('')).toBe(false);
+    expect(hasSellingPrice('0')).toBe(true);
+    expect(formatSellingPrice(null)).toBe('Set at billing');
+
+    render(
+      <Select
+        label="Customer"
+        value=""
+        onChange={() => undefined}
+        addNewLabel="Add New Customer"
+        onAddNew={onAddNew}
+      >
+        <option value="">Walk-in Customer</option>
+        <option value="c1">Existing Traders</option>
+      </Select>,
+    );
+
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+
+    const searchBox = screen.getByPlaceholderText('Filter options...');
+    await user.type(searchBox, 'Mahavir Traders');
+
+    const dynamicAddBtn = screen.getByRole('button', {
+      name: /Add "Mahavir Traders" as new customer/i,
+    });
+    expect(dynamicAddBtn).toBeInTheDocument();
+
+    fireEvent.mouseDown(dynamicAddBtn);
+    expect(onAddNew).toHaveBeenCalledWith('Mahavir Traders');
+  });
+
+  it('renders QuickAddProductModal with optional Selling Price label and placeholder', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ToastProvider>
+            <AuthProvider>
+              <QuickAddProductModal
+                open
+                onClose={() => undefined}
+                initialName="Tata Salt 1kg"
+              />
+            </AuthProvider>
+          </ToastProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByDisplayValue('Tata Salt 1kg')).toBeInTheDocument();
+    expect(screen.getByText(/Selling Price \(Optional\)/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Leave blank to set during billing')).toBeInTheDocument();
   });
 });

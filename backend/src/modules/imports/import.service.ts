@@ -147,7 +147,8 @@ export class ImportService {
           const name = (raw.name || raw.product_name || '').trim();
           const sku = (raw.sku || '').trim();
           const purchasePrice = Number(raw.purchase_price ?? raw.cost_price ?? 0);
-          const sellingPrice = Number(raw.selling_price ?? raw.price ?? 0);
+          const rawSelling = (raw.selling_price ?? raw.price ?? '').toString().trim();
+          const sellingPrice = rawSelling === '' ? null : Number(rawSelling);
           const taxRate = Number(raw.tax_rate ?? raw.gst_rate ?? 0);
           const minStockLevel = Number(raw.min_stock_level ?? raw.reorder_level ?? 0);
           const openingStock = Number(raw.opening_stock ?? 0);
@@ -164,7 +165,11 @@ export class ImportService {
             errors.push({ rowNumber, raw, error: `SKU "${sku}" already exists` });
             return;
           }
-          if (Number.isNaN(purchasePrice) || purchasePrice < 0 || Number.isNaN(sellingPrice) || sellingPrice < 0) {
+          if (
+            Number.isNaN(purchasePrice) ||
+            purchasePrice < 0 ||
+            (sellingPrice !== null && (Number.isNaN(sellingPrice) || sellingPrice < 0))
+          ) {
             errors.push({ rowNumber, raw, error: 'Invalid purchase_price or selling_price' });
             return;
           }
@@ -332,7 +337,7 @@ export class ImportService {
             categoryId: string | null;
             unitId: string;
             purchasePrice: number;
-            sellingPrice: number;
+            sellingPrice: number | null;
             taxRate: number;
             minStockLevel: number;
             openingStock: number;
@@ -348,7 +353,7 @@ export class ImportService {
               categoryId: d.categoryId,
               unitId: d.unitId,
               purchasePrice: round4(d.purchasePrice),
-              sellingPrice: round4(d.sellingPrice),
+              sellingPrice: d.sellingPrice !== null ? round4(d.sellingPrice) : null,
               taxRate: round4(d.taxRate),
               openingStock: round4(d.openingStock),
               minStockLevel: round4(d.minStockLevel),

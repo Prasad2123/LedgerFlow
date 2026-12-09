@@ -3,12 +3,18 @@ import {
   ArrowRightCircle,
   Barcode,
   FilePlus2,
+  Plus,
   Printer,
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import {
+  QuickAddCustomerModal,
+  QuickAddProductModal,
+  QuickAddWarehouseModal,
+} from '../../components/quick-add';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader, StatusBadge } from '../../components/ui/Card';
@@ -20,7 +26,14 @@ import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { Customer, PaginatedData, Product, SalesInvoice, Warehouse } from '../../types/api';
-import { formatCurrency, formatDate, todayIso } from '../../utils/format';
+import {
+  formatCurrency,
+  formatDate,
+  formatSellingPrice,
+  hasSellingPrice,
+  todayIso,
+} from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 export type SalesDocMode =
   | 'pos_bill'
@@ -87,11 +100,21 @@ interface CartLine {
 
 export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
   const cfg = MODE_CONFIG[mode];
-  const { activeOrg } = useAuth();
+  const { activeOrg, hasPermission } = useAuth();
   const { showToast } = useToast();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const orgCurrency = activeOrg?.currency || 'INR';
+
+  const [custQuickOpen, setCustQuickOpen] = useState(false);
+  const [custInitialName, setCustInitialName] = useState('');
+  const [whQuickOpen, setWhQuickOpen] = useState(false);
+  const [whInitialName, setWhInitialName] = useState('');
+  const [prodQuickOpen, setProdQuickOpen] = useState(false);
+  const [prodInitialName, setProdInitialName] = useState('');
+  const [extraCustomers, setExtraCustomers] = useState<Customer[]>([]);
+  const [extraProducts, setExtraProducts] = useState<Product[]>([]);
+  const [extraWarehouses, setExtraWarehouses] = useState<Warehouse[]>([]);
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
@@ -158,7 +181,13 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
     enabled: mode === 'sales_adjustment',
   });
 
-  const productsList = productsQ.data?.items ?? [];
+  const productsList = mergeCreated(productsQ.data?.items, extraProducts);
+  const customersList = mergeCreated(customersQ.data?.items, extraCustomers);
+  const warehousesList = mergeCreated(warehousesQ.data, extraWarehouses);
+
+  const canAddCustomer = hasPermission('customers:manage');
+  const canAddProduct = hasPermission('products:create');
+  const canAddWarehouse = hasPermission('warehouses:manage');
   const filteredPosProducts = useMemo(() => {
     const q = posSearch.trim().toLowerCase();
     if (!q) return productsList.slice(0, 12);
@@ -187,7 +216,7 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
           name: prod.name,
           sku: prod.sku,
           quantity: '1',
-          unitPrice: String(Number(prod.sellingPrice)),
+          unitPrice: hasSellingPrice(prod.sellingPrice) ? String(Number(prod.sellingPrice)) : '',
           taxRate: String(Number(prod.taxRate)),
         },
       ];
@@ -238,7 +267,7 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
         items: lines.map((l) => ({
           productId: l.productId,
           quantity: Number(l.quantity),
-          unitPrice: Number(l.unitPrice),
+          unitPrice: Number(l.unitPrice || 0),
           taxRate: Number(l.taxRate),
         })),
         idempotencyKey: `sales-${mode}-${Date.now()}`,
@@ -390,31 +419,77 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
                 value={warehouseId}
                 onChange={(e) => setWarehouseId(e.target.value)}
                 aria-label="POS Warehouse"
+                addNewLabel="Add New Warehouse"
+                onAddNew={
+                  canAddWarehouse
+                    ? (q) => {
+                        setWhInitialName(q);
+                        setWhQuickOpen(true);
+                      }
+                    : undefined
+                }
               >
                 <option value="">Default Store / Warehouse</option>
-                {(warehousesQ.data ?? []).map((w) => (
+                {warehousesList.map((w) => (
                   <option key={w.id} value={w.id}>{w.name}</option>
                 ))}
               </Select>
+              {canAddProduct && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setProdInitialName(posSearch.trim());
+                    setProdQuickOpen(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {posSearch.trim() ? `Add "${posSearch.trim()}"` : 'Add Product'}
+                </Button>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {filteredPosProducts.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => addProductToCart(p)}
-                  className="text-left p-3 rounded-lg border border-line bg-surface hover:border-brand hover:bg-surface-subtle transition-colors"
-                >
-                  <div className="font-medium text-sm text-ink truncate">{p.name}</div>
-                  <div className="text-xs text-ink-secondary">{p.sku}</div>
-                  <div className="mt-1.5 flex items-center justify-between text-xs font-semibold text-brand">
-                    <span>{formatCurrency(p.sellingPrice, orgCurrency)}</span>
-                    <Badge variant="neutral">Stock: {Number(p.currentStock ?? 0)}</Badge>
-                  </div>
-                </button>
-              ))}
-            </div>
+            {filteredPosProducts.length === 0 ? (
+              <div className="py-8 text-center border border-dashed border-line rounded-lg space-y-2">
+                <p className="text-xs text-ink-secondary">
+                  No products found{posSearch.trim() ? ` matching "${posSearch.trim()}"` : ''}.
+                </p>
+                {canAddProduct && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setProdInitialName(posSearch.trim());
+                      setProdQuickOpen(true);
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {posSearch.trim()
+                      ? `Add "${posSearch.trim()}" as new product`
+                      : 'Add New Product'}
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                {filteredPosProducts.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => addProductToCart(p)}
+                    className="text-left p-3 rounded-lg border border-line bg-surface hover:border-brand hover:bg-surface-subtle transition-colors"
+                  >
+                    <div className="font-medium text-sm text-ink truncate">{p.name}</div>
+                    <div className="text-xs text-ink-secondary">{p.sku}</div>
+                    <div className="mt-1.5 flex items-center justify-between text-xs font-semibold text-brand">
+                      <span>{formatSellingPrice(p.sellingPrice, orgCurrency)}</span>
+                      <Badge variant="neutral">Stock: {Number(p.currentStock ?? 0)}</Badge>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </Card>
 
           {/* Right Cart & Payment */}
@@ -438,9 +513,18 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
                   size="sm"
                   value={customerId}
                   onChange={(e) => setCustomerId(e.target.value)}
+                  addNewLabel="Add New Customer"
+                  onAddNew={
+                    canAddCustomer
+                      ? (q) => {
+                          setCustInitialName(q);
+                          setCustQuickOpen(true);
+                        }
+                      : undefined
+                  }
                 >
                   <option value="">Walk-in Customer</option>
-                  {(customersQ.data?.items ?? []).map((c) => (
+                  {customersList.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
                   ))}
                 </Select>
@@ -463,11 +547,26 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
                     <div key={l.productId} className="py-2 flex items-center gap-2 text-xs">
                       <div className="flex-1 min-w-0">
                         <div className="font-medium text-ink truncate">{l.name}</div>
-                        <div className="text-ink-muted">{formatCurrency(l.unitPrice, orgCurrency)}</div>
+                        <div className="text-[11px] text-ink-muted">{l.sku}</div>
                       </div>
                       <input
                         type="number"
+                        min="0"
+                        step="0.01"
+                        placeholder="Rate"
+                        aria-label={`Rate for ${l.name}`}
+                        value={l.unitPrice}
+                        onChange={(e) =>
+                          setLines((prev) =>
+                            prev.map((row, i) => (i === idx ? { ...row, unitPrice: e.target.value } : row)),
+                          )
+                        }
+                        className="w-20 h-8 px-2 rounded border border-line bg-surface text-ink text-right"
+                      />
+                      <input
+                        type="number"
                         min="1"
+                        aria-label={`Quantity for ${l.name}`}
                         value={l.quantity}
                         onChange={(e) =>
                           setLines((prev) =>
@@ -567,9 +666,18 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
                 label="Customer"
                 value={customerId}
                 onChange={(e) => setCustomerId(e.target.value)}
+                addNewLabel="Add New Customer"
+                onAddNew={
+                  canAddCustomer
+                    ? (q) => {
+                        setCustInitialName(q);
+                        setCustQuickOpen(true);
+                      }
+                    : undefined
+                }
               >
                 <option value="">Walk-in / Manual Party</option>
-                {(customersQ.data?.items ?? []).map((c) => (
+                {customersList.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </Select>
@@ -577,9 +685,22 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
                 <Input label="Party Name" value={walkInName} onChange={(e) => setWalkInName(e.target.value)} />
               )}
               <Input label="Document Date" type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
-              <Select label="Warehouse" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+              <Select
+                label="Warehouse"
+                value={warehouseId}
+                onChange={(e) => setWarehouseId(e.target.value)}
+                addNewLabel="Add New Warehouse"
+                onAddNew={
+                  canAddWarehouse
+                    ? (q) => {
+                        setWhInitialName(q);
+                        setWhQuickOpen(true);
+                      }
+                    : undefined
+                }
+              >
                 <option value="">Default Warehouse</option>
-                {(warehousesQ.data ?? []).map((w) => (
+                {warehousesList.map((w) => (
                   <option key={w.id} value={w.id}>{w.name}</option>
                 ))}
               </Select>
@@ -640,6 +761,15 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
                     const p = productsList.find((x) => x.id === e.target.value);
                     if (p) addProductToCart(p);
                   }}
+                  addNewLabel="Add New Product"
+                  onAddNew={
+                    canAddProduct
+                      ? (q) => {
+                          setProdInitialName(q);
+                          setProdQuickOpen(true);
+                        }
+                      : undefined
+                  }
                 >
                   <option value="">+ Add Product...</option>
                   {productsList.map((p) => (
@@ -667,6 +797,8 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
                     <input
                       type="number"
                       min="0"
+                      step="0.01"
+                      placeholder="Enter rate"
                       value={l.unitPrice}
                       onChange={(e) =>
                         setLines((prev) =>
@@ -722,6 +854,34 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
           </div>
         </Modal>
       )}
+      <QuickAddCustomerModal
+        open={custQuickOpen}
+        onClose={() => setCustQuickOpen(false)}
+        initialName={custInitialName}
+        onCreated={(cust) => {
+          setExtraCustomers((p) => [...p, cust]);
+          setCustomerId(cust.id);
+        }}
+      />
+      <QuickAddWarehouseModal
+        open={whQuickOpen}
+        onClose={() => setWhQuickOpen(false)}
+        initialName={whInitialName}
+        onCreated={(wh) => {
+          setExtraWarehouses((p) => [...p, wh]);
+          setWarehouseId(wh.id);
+        }}
+      />
+      <QuickAddProductModal
+        open={prodQuickOpen}
+        onClose={() => setProdQuickOpen(false)}
+        initialName={prodInitialName}
+        onCreated={(prod) => {
+          setExtraProducts((p) => [...p, prod]);
+          addProductToCart(prod);
+          setPosSearch('');
+        }}
+      />
     </div>
   );
 }

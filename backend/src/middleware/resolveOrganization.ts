@@ -23,6 +23,10 @@ export function createResolveOrganizationMiddleware(dbProvider: DatabaseProvider
         throw new UnauthorizedError('Authentication required');
       }
 
+      if (req.auth.platformRole === 'SUPER_ADMIN') {
+        throw new ForbiddenError('Platform Super Admin accounts cannot access tenant ERP workspaces');
+      }
+
       if (req.auth.mustChangePassword && !req.originalUrl.startsWith('/api/v1/auth')) {
         throw new AppError(
           403,

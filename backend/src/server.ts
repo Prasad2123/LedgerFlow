@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { env, isPlaceholderValue } from './config/env.js';
 import { logger } from './config/logger.js';
+import { ensureSuperAdminSeeded } from './database/seedSuperAdmin.js';
 import { SupabaseAuthProvider } from './providers/auth/supabaseAuthProvider.js';
 import { PostgresDatabaseProvider } from './providers/database/postgresDatabaseProvider.js';
 import { NoopNotificationProvider } from './providers/notification/noopNotificationProvider.js';
@@ -42,6 +43,10 @@ function bootstrap(): void {
     authProvider,
     storageProvider,
     notificationProvider,
+  });
+
+  ensureSuperAdminSeeded(dbProvider).catch((err) => {
+    logger.warn({ err }, 'Failed to seed Platform Super Admin account on startup');
   });
 
   const server = app.listen(env.PORT, () => {

@@ -430,6 +430,36 @@ describe('LedgerFlow Phase 2 Operations Integration Suite', () => {
     expect(whRep.status).toBe(200);
     expect(deadRep.status).toBe(200);
 
+    // Optional sellingPrice & preferredSupplierId support
+    const flexProdRes = await agent.post('/api/v1/products').send({
+      name: 'Flexible Rate Cable',
+      sku: 'FLEX-CABLE-01',
+      unitId,
+      preferredSupplierId: supplierId,
+      purchasePrice: 120,
+      sellingPrice: '',
+      taxRate: 18,
+      openingStock: 10,
+    });
+    expect(flexProdRes.status).toBe(201);
+    expect(flexProdRes.body.data.sellingPrice).toBeNull();
+    expect(flexProdRes.body.data.preferredSupplierId).toBe(supplierId);
+
+    const flexInvRes = await agent.post('/api/v1/sales/invoices').send({
+      finalizeImmediately: true,
+      items: [{ productId: flexProdRes.body.data.id, quantity: 2, unitPrice: 175 }],
+    });
+    expect(flexInvRes.status).toBe(201);
+    expect(Number(flexInvRes.body.data.invoice.grandTotal)).toBeGreaterThan(350);
+
+    const valAfterFlex = await agent.get('/api/v1/reports/stock');
+    expect(valAfterFlex.status).toBe(200);
+    expect(Number.isNaN(Number(valAfterFlex.body.data.summary.totalRetailValue))).toBe(false);
+
+    const whAfterFlex = await agent.get('/api/v1/reports/warehouse-stock');
+    expect(whAfterFlex.status).toBe(200);
+    expect(Array.isArray(whAfterFlex.body.data)).toBe(true);
+
     // Prevent unused variable lint warning
     expect(orgId).toBeTruthy();
   });

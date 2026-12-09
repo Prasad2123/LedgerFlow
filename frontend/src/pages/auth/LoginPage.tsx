@@ -50,6 +50,8 @@ export function LoginPage() {
   const onSubmit = async (values: LoginForm) => {
     try {
       const res = await apiClient.post<{
+        role?: 'USER' | 'SUPER_ADMIN';
+        user?: { role?: 'USER' | 'SUPER_ADMIN' };
         requiresOnboarding: boolean;
         mustChangePassword?: boolean;
       }>('/auth/login', {
@@ -59,12 +61,17 @@ export function LoginPage() {
       });
       await refreshSession();
       showToast('success', 'Signed in successfully');
+      const role = res.role || res.user?.role;
+      if (role === 'SUPER_ADMIN') {
+        navigate('/admin', { replace: true });
+        return;
+      }
       if (res.mustChangePassword) {
         navigate('/change-password', { replace: true });
         return;
       }
       const target =
-        fromPath && !['/login', '/register', '/verify-email', '/change-password'].includes(fromPath)
+        fromPath && !['/login', '/register', '/verify-email', '/change-password', '/admin'].includes(fromPath) && !fromPath.startsWith('/admin/')
           ? fromPath
           : '/dashboard';
       navigate(res.requiresOnboarding ? '/onboarding' : target, { replace: true });

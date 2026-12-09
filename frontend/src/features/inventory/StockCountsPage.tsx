@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, ClipboardCheck, Eye, Plus, Send, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { QuickAddWarehouseModal } from '../../components/quick-add';
 import { StatusBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
@@ -13,6 +14,7 @@ import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { PaginatedData, Warehouse } from '../../types/api';
 import { formatDate } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 interface StockCountSummary {
   id: string;
@@ -51,6 +53,9 @@ export function StockCountsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [newWarehouseId, setNewWarehouseId] = useState('');
   const [newNotes, setNewNotes] = useState('');
+  const [whQuickOpen, setWhQuickOpen] = useState(false);
+  const [whInitialName, setWhInitialName] = useState('');
+  const [extraWarehouses, setExtraWarehouses] = useState<Warehouse[]>([]);
 
   const [activeCountId, setActiveCountId] = useState<string | null>(null);
   const [draftCounts, setDraftCounts] = useState<Record<string, { qty: string; remarks: string }>>({});
@@ -232,9 +237,18 @@ export function StockCountsPage() {
             required
             value={newWarehouseId}
             onChange={(e) => setNewWarehouseId(e.target.value)}
+            addNewLabel="Add New Warehouse"
+            onAddNew={
+              hasPermission('warehouses:manage')
+                ? (q) => {
+                    setWhInitialName(q);
+                    setWhQuickOpen(true);
+                  }
+                : undefined
+            }
           >
             <option value="">Select warehouse...</option>
-            {(warehousesQ.data ?? []).map((w) => (
+            {mergeCreated(warehousesQ.data, extraWarehouses).map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name} ({w.code})
               </option>
@@ -389,6 +403,16 @@ export function StockCountsPage() {
           </div>
         )}
       </Modal>
+
+      <QuickAddWarehouseModal
+        open={whQuickOpen}
+        onClose={() => setWhQuickOpen(false)}
+        initialName={whInitialName}
+        onCreated={(wh) => {
+          setExtraWarehouses((p) => [...p, wh]);
+          setNewWarehouseId(wh.id);
+        }}
+      />
     </div>
   );
 }

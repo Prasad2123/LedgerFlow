@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Plus } from 'lucide-react';
 import { useState } from 'react';
+import { QuickAddProductModal, QuickAddWarehouseModal } from '../../components/quick-add';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
@@ -13,6 +14,7 @@ import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { PaginatedData, ProductBatch, Product, Warehouse } from '../../types/api';
 import { formatCurrency, formatDate } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 export function BatchesPage() {
   const { activeOrg, hasPermission } = useAuth();
@@ -27,6 +29,12 @@ export function BatchesPage() {
   const [includeEmpty, setIncludeEmpty] = useState(false);
 
   const [createOpen, setCreateOpen] = useState(false);
+  const [prodQuickOpen, setProdQuickOpen] = useState(false);
+  const [prodInitialName, setProdInitialName] = useState('');
+  const [whQuickOpen, setWhQuickOpen] = useState(false);
+  const [whInitialName, setWhInitialName] = useState('');
+  const [extraProducts, setExtraProducts] = useState<Product[]>([]);
+  const [extraWarehouses, setExtraWarehouses] = useState<Warehouse[]>([]);
   const [form, setForm] = useState({
     productId: '',
     warehouseId: '',
@@ -220,9 +228,18 @@ export function BatchesPage() {
             required
             value={form.productId}
             onChange={(e) => setForm((p) => ({ ...p, productId: e.target.value }))}
+            addNewLabel="Add New Product"
+            onAddNew={
+              hasPermission('products:create')
+                ? (q) => {
+                    setProdInitialName(q);
+                    setProdQuickOpen(true);
+                  }
+                : undefined
+            }
           >
             <option value="">Select product...</option>
-            {(productsQ.data?.items ?? []).map((pr) => (
+            {mergeCreated(productsQ.data?.items, extraProducts).map((pr) => (
               <option key={pr.id} value={pr.id}>
                 {pr.name} ({pr.sku})
               </option>
@@ -234,9 +251,18 @@ export function BatchesPage() {
               label="Warehouse"
               value={form.warehouseId}
               onChange={(e) => setForm((p) => ({ ...p, warehouseId: e.target.value }))}
+              addNewLabel="Add New Warehouse"
+              onAddNew={
+                hasPermission('warehouses:manage')
+                  ? (q) => {
+                      setWhInitialName(q);
+                      setWhQuickOpen(true);
+                    }
+                  : undefined
+              }
             >
               <option value="">Default Warehouse</option>
-              {(warehousesQ.data ?? []).map((w) => (
+              {mergeCreated(warehousesQ.data, extraWarehouses).map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name}
                 </option>
@@ -296,6 +322,25 @@ export function BatchesPage() {
           </div>
         </form>
       </Modal>
+
+      <QuickAddProductModal
+        open={prodQuickOpen}
+        onClose={() => setProdQuickOpen(false)}
+        initialName={prodInitialName}
+        onCreated={(prod) => {
+          setExtraProducts((p) => [...p, prod]);
+          setForm((prev) => ({ ...prev, productId: prod.id }));
+        }}
+      />
+      <QuickAddWarehouseModal
+        open={whQuickOpen}
+        onClose={() => setWhQuickOpen(false)}
+        initialName={whInitialName}
+        onCreated={(wh) => {
+          setExtraWarehouses((p) => [...p, wh]);
+          setForm((prev) => ({ ...prev, warehouseId: wh.id }));
+        }}
+      />
     </div>
   );
 }

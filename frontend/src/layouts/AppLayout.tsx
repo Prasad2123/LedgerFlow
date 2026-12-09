@@ -68,7 +68,7 @@ import { useAuth } from '../providers/AuthProvider';
 import { useTheme } from '../providers/ThemeProvider';
 import { useToast } from '../providers/ToastProvider';
 import { apiClient } from '../services/apiClient';
-import { formatCurrency } from '../utils/format';
+import { formatCurrency, formatSellingPrice } from '../utils/format';
 
 interface NavChild {
   label: string;
@@ -176,7 +176,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Reports',
     icon: BarChart3,
     children: [
-      { label: 'Reports Center', to: '/reports/sales', permission: 'reports:view', icon: BarChart3 },
+      { label: 'Reports Center', to: '/reports', permission: 'reports:view', icon: BarChart3 },
       { label: 'Financial Statements', to: '/reports/financial-statements', permission: 'reports:view', icon: BookOpen },
       { label: 'Tax & GST Summary', to: '/reports/tax', permission: 'reports:view', icon: FileText },
       { label: 'Stock & Valuation', to: '/reports/stock', permission: 'reports:view', icon: Boxes },
@@ -577,7 +577,7 @@ export function AppLayout() {
                                   {p.name} ({p.sku})
                                 </span>
                                 <span className="text-ink-secondary">
-                                  {formatCurrency(p.selling_price)}
+                                  {formatSellingPrice(p.selling_price, activeOrg?.currency || 'INR')}
                                 </span>
                               </button>
                             ))}

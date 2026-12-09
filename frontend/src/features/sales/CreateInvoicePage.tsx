@@ -3,6 +3,11 @@ import { Decimal } from 'decimal.js';
 import { Barcode, Camera, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  QuickAddCustomerModal,
+  QuickAddProductModal,
+  QuickAddWarehouseModal,
+} from '../../components/quick-add';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
@@ -13,7 +18,8 @@ import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { Customer, PaginatedData, Product, Warehouse } from '../../types/api';
-import { formatCurrency, formatNumber, todayIso } from '../../utils/format';
+import { formatCurrency, formatNumber, hasSellingPrice, todayIso } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 interface InvoiceLine {
   productId: string;
@@ -28,10 +34,21 @@ interface InvoiceLine {
 }
 
 export function CreateInvoicePage() {
-  const { activeOrg } = useAuth();
+  const { activeOrg, hasPermission } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const currency = activeOrg?.currency || 'INR';
+
+  const [custQuickOpen, setCustQuickOpen] = useState(false);
+  const [custInitialName, setCustInitialName] = useState('');
+  const [whQuickOpen, setWhQuickOpen] = useState(false);
+  const [whInitialName, setWhInitialName] = useState('');
+  const [prodQuickOpen, setProdQuickOpen] = useState(false);
+  const [prodInitialName, setProdInitialName] = useState('');
+  const [pendingProdLineIdx, setPendingProdLineIdx] = useState<number | null>(null);
+  const [extraCustomers, setExtraCustomers] = useState<Customer[]>([]);
+  const [extraProducts, setExtraProducts] = useState<Product[]>([]);
+  const [extraWarehouses, setExtraWarehouses] = useState<Warehouse[]>([]);
 
   const [customerId, setCustomerId] = useState('');
   const [walkInCustomerName, setWalkInCustomerName] = useState('Walk-in Customer');
@@ -86,8 +103,13 @@ export function CreateInvoicePage() {
     queryFn: () => apiClient.get<PaginatedData<Product>>('/products?limit=100&status=active'),
   });
 
-  const productsList = productsQ.data?.items ?? [];
-  const customersList = customersQ.data?.items ?? [];
+  const productsList = mergeCreated(productsQ.data?.items, extraProducts);
+  const customersList = mergeCreated(customersQ.data?.items, extraCustomers);
+  const warehousesList = mergeCreated(warehousesQ.data, extraWarehouses);
+
+  const canAddCustomer = hasPermission('customers:manage');
+  const canAddProduct = hasPermission('products:create');
+  const canAddWarehouse = hasPermission('warehouses:manage');
 
   const gstEnabled = Boolean(activeOrg?.gstRegistered);
   const isInterState = Boolean(
@@ -97,30 +119,44 @@ export function CreateInvoicePage() {
       activeOrg.state.trim().toLowerCase() !== placeOfSupply.trim().toLowerCase(),
   );
 
-  const handleCustomerChange = (id: string) => {
+  const handleCustomerChange = (id: string, overrideCust?: Customer) => {
     setCustomerId(id);
-    const cust = customersList.find((c) => c.id === id);
+    const cust = overrideCust ?? customersList.find((c) => c.id === id);
     if (cust?.state) {
       setPlaceOfSupply(cust.state);
     }
   };
 
-  const handleProductSelect = (index: number, productId: string) => {
-    const prod = productsList.find((p) => p.id === productId);
+  const applyProductToLine = (index: number, prod: Product) => {
     setLines((prev) =>
       prev.map((l, idx) =>
         idx === index
           ? {
               ...l,
-              productId,
-              description: prod?.description || '',
-              unitPrice: prod ? String(Number(prod.sellingPrice)) : '0',
-              taxRate: prod ? String(Number(prod.taxRate)) : '0',
-              isTaxExempt: prod?.isTaxExempt ?? false,
+              productId: prod.id,
+              description: prod.description || '',
+              unitPrice: hasSellingPrice(prod.sellingPrice) ? String(Number(prod.sellingPrice)) : '',
+              taxRate: String(Number(prod.taxRate)),
+              isTaxExempt: prod.isTaxExempt ?? false,
             }
           : l,
       ),
     );
+  };
+
+  const handleProductSelect = (index: number, productId: string) => {
+    const prod = productsList.find((p) => p.id === productId);
+    if (!prod) {
+      setLines((prev) =>
+        prev.map((l, idx) =>
+          idx === index
+            ? { ...l, productId: '', description: '', unitPrice: '', taxRate: '0', isTaxExempt: false }
+            : l,
+        ),
+      );
+      return;
+    }
+    applyProductToLine(index, prod);
   };
 
   const addMatchedItem = (item: {
@@ -128,7 +164,7 @@ export function CreateInvoicePage() {
     variantId?: string | null;
     description?: string | null;
     hsnSac?: string | null;
-    sellingPrice: string;
+    sellingPrice: string | null;
     taxRate: string;
     isTaxExempt: boolean;
   }) => {
@@ -148,7 +184,7 @@ export function CreateInvoicePage() {
         description: item.description || '',
         hsnSac: item.hsnSac ?? null,
         quantity: '1',
-        unitPrice: String(Number(item.sellingPrice)),
+        unitPrice: hasSellingPrice(item.sellingPrice) ? String(Number(item.sellingPrice)) : '',
         discountPercent: '0',
         taxRate: String(Number(item.taxRate)),
         isTaxExempt: item.isTaxExempt,
@@ -186,7 +222,7 @@ export function CreateInvoicePage() {
         variantId: string | null;
         name: string;
         hsnSac: string | null;
-        sellingPrice: string;
+        sellingPrice: string | null;
         taxRate: string;
         isTaxExempt: boolean;
       }>(`/products/lookup?code=${encodeURIComponent(trimmed)}`);
@@ -358,7 +394,7 @@ export function CreateInvoicePage() {
           hsnSac: l.hsnSac ?? null,
           description: l.description || undefined,
           quantity: Number(l.quantity),
-          unitPrice: Number(l.unitPrice),
+          unitPrice: Number(l.unitPrice || 0),
           discountPercent: Number(l.discountPercent || 0),
           taxRate: Number(l.taxRate || 0),
           isTaxExempt: l.isTaxExempt,
@@ -384,7 +420,20 @@ export function CreateInvoicePage() {
 
       <Card className="p-5 space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Select label="Customer" value={customerId} onChange={(e) => handleCustomerChange(e.target.value)}>
+          <Select
+            label="Customer"
+            value={customerId}
+            onChange={(e) => handleCustomerChange(e.target.value)}
+            addNewLabel="Add New Customer"
+            onAddNew={
+              canAddCustomer
+                ? (q) => {
+                    setCustInitialName(q);
+                    setCustQuickOpen(true);
+                  }
+                : undefined
+            }
+          >
             <option value="">Walk-in Customer</option>
             {customersList.map((c) => (
               <option key={c.id} value={c.id}>
@@ -401,9 +450,22 @@ export function CreateInvoicePage() {
             />
           )}
 
-          <Select label="Dispatch Warehouse" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+          <Select
+            label="Dispatch Warehouse"
+            value={warehouseId}
+            onChange={(e) => setWarehouseId(e.target.value)}
+            addNewLabel="Add New Warehouse"
+            onAddNew={
+              canAddWarehouse
+                ? (q) => {
+                    setWhInitialName(q);
+                    setWhQuickOpen(true);
+                  }
+                : undefined
+            }
+          >
             <option value="">Default Warehouse</option>
-            {warehousesQ.data?.map((w) => (
+            {warehousesList.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name} ({w.code})
               </option>
@@ -506,6 +568,16 @@ export function CreateInvoicePage() {
                         aria-label={`Product line ${idx + 1}`}
                         value={line.productId}
                         onChange={(e) => handleProductSelect(idx, e.target.value)}
+                        addNewLabel="Add New Product"
+                        onAddNew={
+                          canAddProduct
+                            ? (q) => {
+                                setProdInitialName(q);
+                                setPendingProdLineIdx(idx);
+                                setProdQuickOpen(true);
+                              }
+                            : undefined
+                        }
                       >
                         <option value="">Select Product</option>
                         {productsList.map((p) => (
@@ -535,9 +607,10 @@ export function CreateInvoicePage() {
                         type="number"
                         min="0"
                         step="0.01"
+                        placeholder="Enter rate"
                         value={line.unitPrice}
                         onChange={(e) => updateLine(idx, { unitPrice: e.target.value })}
-                        className="w-full h-9 px-2.5 rounded-md border border-line-strong bg-surface text-ink text-sm focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
+                        className="w-full h-9 px-2.5 rounded-md border border-line-strong bg-surface text-ink text-sm placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-brand/20 focus:border-brand"
                       />
                     </td>
                     <td className="p-2 align-top">
@@ -812,6 +885,48 @@ export function CreateInvoicePage() {
           </div>
         </div>
       </Modal>
+      <QuickAddCustomerModal
+        open={custQuickOpen}
+        onClose={() => setCustQuickOpen(false)}
+        initialName={custInitialName}
+        onCreated={(cust) => {
+          setExtraCustomers((p) => [...p, cust]);
+          handleCustomerChange(cust.id, cust);
+        }}
+      />
+      <QuickAddWarehouseModal
+        open={whQuickOpen}
+        onClose={() => setWhQuickOpen(false)}
+        initialName={whInitialName}
+        onCreated={(wh) => {
+          setExtraWarehouses((p) => [...p, wh]);
+          setWarehouseId(wh.id);
+        }}
+      />
+      <QuickAddProductModal
+        open={prodQuickOpen}
+        onClose={() => {
+          setProdQuickOpen(false);
+          setPendingProdLineIdx(null);
+        }}
+        initialName={prodInitialName}
+        onCreated={(prod) => {
+          setExtraProducts((p) => [...p, prod]);
+          if (pendingProdLineIdx !== null) {
+            applyProductToLine(pendingProdLineIdx, prod);
+          } else {
+            addMatchedItem({
+              productId: prod.id,
+              description: prod.description,
+              hsnSac: prod.hsnSac,
+              sellingPrice: prod.sellingPrice,
+              taxRate: prod.taxRate,
+              isTaxExempt: prod.isTaxExempt,
+            });
+          }
+          setPendingProdLineIdx(null);
+        }}
+      />
     </div>
   );
 }

@@ -1,44 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
 import {
-  BarChart3,
-  Barcode,
-  Boxes,
-  Building2,
-  CalendarClock,
   ChevronDown,
-  ClipboardCheck,
-  ClipboardList,
-  CreditCard,
-  Factory,
-  FileCheck2,
-  FileSpreadsheet,
-  FileText,
-  LayoutDashboard,
   Mail,
   MapPin,
   Menu,
   Moon,
-  Package,
   Phone,
-  Receipt,
-  RotateCcw,
-  Settings,
-  Shield,
-  Shirt,
-  ShoppingBag,
-  SlidersHorizontal,
-  Smartphone,
-  Store,
   Sun,
-  Truck,
-  Users,
-  Warehouse,
-  Wrench,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState, type ElementType } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { LedgerFlowLogo } from '../components/ui/Logo';
+import {
+  FEATURES_MEGA_GROUPS,
+  INDUSTRIES_MEGA_GROUPS,
+} from '../config/navigationCatalog';
 import { useTheme } from '../providers/ThemeProvider';
 import { apiClient } from '../services/apiClient';
 
@@ -48,138 +25,6 @@ interface PublicConfig {
   contactLocation: string | null;
   pricingMode: string;
 }
-
-interface MegaGroup {
-  heading: string;
-  items: Array<{ label: string; to: string; icon: ElementType }>;
-}
-
-const FEATURES_MEGA_GROUPS: MegaGroup[] = [
-  {
-    heading: 'INVENTORY MANAGEMENT',
-    items: [
-      { label: 'Product Management', to: '/features#inventory', icon: Package },
-      { label: 'Stock Tracking', to: '/features#inventory', icon: Boxes },
-      { label: 'Multiple Warehouses', to: '/features#warehouses', icon: Warehouse },
-      { label: 'Stock Transfers', to: '/features#warehouses', icon: Truck },
-      { label: 'Batch & Expiry Tracking', to: '/features#inventory', icon: CalendarClock },
-      { label: 'Barcode Lookup', to: '/features#inventory', icon: Barcode },
-      { label: 'Stock Adjustments', to: '/features#inventory', icon: SlidersHorizontal },
-      { label: 'Stock Valuation', to: '/features#reports', icon: ClipboardCheck },
-    ],
-  },
-  {
-    heading: 'SALES & BILLING',
-    items: [
-      { label: 'GST Invoices', to: '/features#billing', icon: FileText },
-      { label: 'Non-GST Invoices', to: '/features#billing', icon: Receipt },
-      { label: 'Quotations', to: '/features#billing', icon: FileSpreadsheet },
-      { label: 'Sales Orders', to: '/features#billing', icon: ClipboardList },
-      { label: 'Sales Returns', to: '/features#billing', icon: RotateCcw },
-      { label: 'Credit Notes', to: '/features#billing', icon: FileCheck2 },
-      { label: 'Payment Receipts', to: '/features#billing', icon: CreditCard },
-    ],
-  },
-  {
-    heading: 'PURCHASE MANAGEMENT',
-    items: [
-      { label: 'Purchase Entries', to: '/features#purchases', icon: FileCheck2 },
-      { label: 'Purchase Orders', to: '/features#purchases', icon: ClipboardList },
-      { label: 'Goods Receipts (GRNs)', to: '/features#purchases', icon: ClipboardCheck },
-      { label: 'Purchase Returns', to: '/features#purchases', icon: RotateCcw },
-      { label: 'Debit Notes', to: '/features#purchases', icon: FileText },
-      { label: 'Supplier Management', to: '/features#purchases', icon: Truck },
-    ],
-  },
-  {
-    heading: 'FINANCE & REPORTING',
-    items: [
-      { label: 'Expenses', to: '/features#reports', icon: Receipt },
-      { label: 'Customer Ledgers', to: '/features#reports', icon: Users },
-      { label: 'Supplier Ledgers', to: '/features#reports', icon: Truck },
-      { label: 'Inventory Reports', to: '/features#reports', icon: Boxes },
-      { label: 'Sales Reports', to: '/features#reports', icon: BarChart3 },
-      { label: 'Purchase Reports', to: '/features#reports', icon: ShoppingBag },
-      { label: 'GST Tax Summary', to: '/features#reports', icon: FileText },
-    ],
-  },
-  {
-    heading: 'TEAM & BUSINESS',
-    items: [
-      { label: 'Employee Accounts', to: '/features#team', icon: Users },
-      { label: 'Role-Based Permissions', to: '/features#team', icon: Shield },
-      { label: 'Business Settings', to: '/features#team', icon: Settings },
-      { label: 'Audit Logs', to: '/why-ledgerflow#security', icon: ClipboardCheck },
-      { label: 'Organization Control', to: '/features#team', icon: Building2 },
-      { label: 'Business Dashboard', to: '/features#reports', icon: LayoutDashboard },
-    ],
-  },
-];
-
-interface IndustryGroup {
-  heading: string;
-  items: Array<{
-    label: string;
-    description: string;
-    to: string;
-    icon: ElementType;
-  }>;
-}
-
-const INDUSTRIES_MEGA_GROUPS: IndustryGroup[] = [
-  {
-    heading: 'COMMERCE & DISTRIBUTION',
-    items: [
-      {
-        label: 'Retail Stores',
-        description: 'Fast counter POS billing, barcode scanning, and multi-terminal stock sync.',
-        to: '/industries#retail',
-        icon: Store,
-      },
-      {
-        label: 'Wholesale Businesses',
-        description: 'Bulk pricing tiers, credit limits, and GST tax invoicing.',
-        to: '/industries#wholesale',
-        icon: Boxes,
-      },
-      {
-        label: 'Distributors',
-        description: 'Multi-warehouse transfers, dispatch challans, and route tracking.',
-        to: '/industries#distributors',
-        icon: Truck,
-      },
-      {
-        label: 'Manufacturing',
-        description: 'Raw material control, batch/expiry tracking, and purchase GRNs.',
-        to: '/industries#manufacturing',
-        icon: Factory,
-      },
-    ],
-  },
-  {
-    heading: 'SPECIALIZED VERTICALS',
-    items: [
-      {
-        label: 'Hardware & Sanitary',
-        description: 'Variant and unit conversions, HSN-coded bills, and party ledgers.',
-        to: '/industries#hardware',
-        icon: Wrench,
-      },
-      {
-        label: 'Electronics & Mobile Retailers',
-        description: 'Serial/batch tracking, warranty logs, and stock audits.',
-        to: '/industries#electronics',
-        icon: Smartphone,
-      },
-      {
-        label: 'Garments & Textiles',
-        description: 'Size/color variants, seasonal stock counts, and fast reorders.',
-        to: '/industries#garments',
-        icon: Shirt,
-      },
-    ],
-  },
-];
 
 export function PublicLayout() {
   const { pathname, hash } = useLocation();
@@ -447,7 +292,7 @@ export function PublicLayout() {
               onMouseLeave={scheduleClose}
               role="region"
               aria-label="Features Mega Menu"
-              className="hidden lg:block absolute left-4 right-4 top-full mt-1 bg-surface border border-line rounded-xl shadow-modal p-6 z-50"
+              className="hidden lg:block absolute left-4 right-4 top-full mt-1 bg-surface border border-line rounded-xl shadow-modal p-6 z-50 max-h-[calc(100vh-84px)] overflow-y-auto"
             >
               <div className="grid grid-cols-5 gap-5">
                 {FEATURES_MEGA_GROUPS.map((group) => (
@@ -503,7 +348,7 @@ export function PublicLayout() {
               onMouseLeave={scheduleClose}
               role="region"
               aria-label="Industries Mega Menu"
-              className="hidden lg:block absolute left-4 right-4 max-w-4xl mx-auto top-full mt-1 bg-surface border border-line rounded-xl shadow-modal p-6 z-50"
+              className="hidden lg:block absolute left-4 right-4 max-w-4xl mx-auto top-full mt-1 bg-surface border border-line rounded-xl shadow-modal p-6 z-50 max-h-[calc(100vh-84px)] overflow-y-auto"
             >
               <div className="grid grid-cols-2 gap-6">
                 {INDUSTRIES_MEGA_GROUPS.map((group) => (
@@ -561,14 +406,19 @@ export function PublicLayout() {
           )}
         </div>
 
-        {/* Mobile Drawer */}
+        {/* Mobile & Tablet Navigation Drawer */}
         {mobileOpen && (
-          <div className="lg:hidden border-t border-line bg-surface px-4 py-4 space-y-2 max-h-[82vh] overflow-y-auto">
+          <div
+            role="region"
+            aria-label="Mobile Navigation Drawer"
+            className="lg:hidden border-t border-line bg-surface px-4 py-4 space-y-2 overflow-y-auto max-h-[calc(100dvh-64px)] pb-24"
+          >
             <div>
               <button
                 type="button"
                 onClick={() => setMobileFeaturesOpen((v) => !v)}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-md text-sm font-medium text-ink hover:bg-surface-subtle"
+                aria-expanded={mobileFeaturesOpen}
+                className="w-full flex items-center justify-between px-3 py-2.5 rounded-md text-sm font-semibold text-ink hover:bg-surface-subtle transition-colors"
               >
                 <span>Features</span>
                 <ChevronDown
@@ -576,25 +426,41 @@ export function PublicLayout() {
                 />
               </button>
               {mobileFeaturesOpen && (
-                <div className="pl-4 py-1.5 space-y-3 border-l border-line ml-3">
-                  {FEATURES_MEGA_GROUPS.map((group) => (
-                    <div key={group.heading} className="space-y-1">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                <div className="pl-3 pr-1 py-2 space-y-3 border-l-2 border-line ml-3">
+                  {FEATURES_MEGA_GROUPS.map((group, gIdx) => (
+                    <div
+                      key={group.heading}
+                      className={`space-y-1.5 ${
+                        gIdx < FEATURES_MEGA_GROUPS.length - 1 ? 'pb-3 border-b border-line/70' : ''
+                      }`}
+                    >
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-brand px-1.5">
                         {group.heading}
                       </p>
-                      {group.items.slice(0, 4).map((it) => (
-                        <Link
-                          key={it.label}
-                          to={it.to}
-                          className="block py-1 text-xs text-ink-secondary hover:text-ink"
-                        >
-                          {it.label}
-                        </Link>
-                      ))}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                        {group.items.map((it) => {
+                          const ItemIcon = it.icon;
+                          return (
+                            <Link
+                              key={it.label}
+                              to={it.to}
+                              onClick={() => setMobileOpen(false)}
+                              className="flex items-center gap-2.5 px-2 py-1.5 rounded-md text-xs font-medium text-ink-secondary hover:text-ink hover:bg-surface-subtle active:bg-surface-subtle transition-colors"
+                            >
+                              <ItemIcon className="h-3.5 w-3.5 text-brand shrink-0" strokeWidth={1.75} />
+                              <span>{it.label}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
                     </div>
                   ))}
-                  <Link to="/features" className="block text-xs font-semibold text-brand">
-                    View all features
+                  <Link
+                    to="/features"
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex items-center gap-1 px-2 pt-1 text-xs font-semibold text-brand hover:underline"
+                  >
+                    Explore complete feature directory →
                   </Link>
                 </div>
               )}
@@ -603,7 +469,8 @@ export function PublicLayout() {
               <button
                 type="button"
                 onClick={() => setMobileIndustriesOpen((v) => !v)}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-md text-sm font-medium text-ink hover:bg-surface-subtle"
+                aria-expanded={mobileIndustriesOpen}
+                className="w-full flex items-center justify-between px-3 py-2.5 rounded-md text-sm font-semibold text-ink hover:bg-surface-subtle transition-colors"
               >
                 <span>Industries</span>
                 <ChevronDown
@@ -611,18 +478,48 @@ export function PublicLayout() {
                 />
               </button>
               {mobileIndustriesOpen && (
-                <div className="pl-4 py-1.5 space-y-2 border-l border-line ml-3">
-                  {INDUSTRIES_MEGA_GROUPS.flatMap((g) => g.items).map((ind) => (
-                    <Link
-                      key={ind.label}
-                      to={ind.to}
-                      className="block py-1 text-xs text-ink-secondary hover:text-ink"
+                <div className="pl-3 pr-1 py-2 space-y-3 border-l-2 border-line ml-3">
+                  {INDUSTRIES_MEGA_GROUPS.map((group, gIdx) => (
+                    <div
+                      key={group.heading}
+                      className={`space-y-1.5 ${
+                        gIdx < INDUSTRIES_MEGA_GROUPS.length - 1 ? 'pb-3 border-b border-line/70' : ''
+                      }`}
                     >
-                      {ind.label}
-                    </Link>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-brand px-1.5">
+                        {group.heading}
+                      </p>
+                      <div className="space-y-1">
+                        {group.items.map((ind) => {
+                          const IndIcon = ind.icon;
+                          return (
+                            <Link
+                              key={ind.label}
+                              to={ind.to}
+                              onClick={() => setMobileOpen(false)}
+                              className="flex items-start gap-2.5 p-2 rounded-md hover:bg-surface-subtle active:bg-surface-subtle transition-colors"
+                            >
+                              <span className="w-7 h-7 rounded bg-brand-light text-brand flex items-center justify-center shrink-0 mt-0.5">
+                                <IndIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
+                              </span>
+                              <span className="min-w-0">
+                                <span className="block text-xs font-semibold text-ink">{ind.label}</span>
+                                <span className="block text-[11px] text-ink-secondary leading-snug">
+                                  {ind.description}
+                                </span>
+                              </span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
                   ))}
-                  <Link to="/industries" className="block text-xs font-semibold text-brand">
-                    View all industries
+                  <Link
+                    to="/industries"
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex items-center gap-1 px-2 pt-1 text-xs font-semibold text-brand hover:underline"
+                  >
+                    Explore all industries →
                   </Link>
                 </div>
               )}

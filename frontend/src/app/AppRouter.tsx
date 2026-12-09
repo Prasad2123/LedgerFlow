@@ -138,6 +138,14 @@ const TrashRecoveryPage = lazyNamed(
   () => import('../features/settings/UtilitiesPages'),
   'TrashRecoveryPage',
 );
+const SuperAdminLayout = lazyNamed(
+  () => import('../features/admin/SuperAdminLayout'),
+  'SuperAdminLayout',
+);
+const SuperAdminPage = lazyNamed<{ section: never }>(
+  () => import('../features/admin/SuperAdminPage'),
+  'SuperAdminPage',
+);
 const PriceListsPage = lazyNamed(() => import('../features/sales/PriceListsPage'), 'PriceListsPage');
 const QuotationsPage = lazyNamed(() => import('../features/sales/QuotationsPage'), 'QuotationsPage');
 const SalesOrdersPage = lazyNamed(() => import('../features/sales/SalesOrdersPage'), 'SalesOrdersPage');
@@ -206,6 +214,21 @@ export function AppRouter() {
         <Route path="/503" element={<ServiceUnavailablePage />} />
         <Route path="/maintenance" element={<MaintenancePage />} />
         <Route path="/offline" element={<OfflinePage />} />
+
+        {/* Protected Platform Super Admin Console (Strict Bird's-Eye View) */}
+        <Route
+          path="admin"
+          element={
+            <ProtectedRoute requireSuperAdmin allowWithoutOrg>
+              <SuperAdminLayout />
+            </ProtectedRoute>
+          }
+        >
+          <Route index element={<SuperAdminPage key="admin-overview" section={'overview' as never} />} />
+          <Route path="profit-share" element={<SuperAdminPage key="admin-profit" section={'profit-share' as never} />} />
+          <Route path="owners" element={<SuperAdminPage key="admin-owners" section={'owners' as never} />} />
+          <Route path="activity" element={<SuperAdminPage key="admin-activity" section={'activity' as never} />} />
+        </Route>
 
         {/* Protected Business Workspace */}
         <Route
@@ -627,6 +650,14 @@ export function AppRouter() {
           />
 
           {/* Reports */}
+          <Route
+            path="reports"
+            element={
+              <ProtectedRoute permission="reports:view">
+                <ReportsPage key="visual" initialTab={'visual' as never} />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="reports/financial-statements"
             element={

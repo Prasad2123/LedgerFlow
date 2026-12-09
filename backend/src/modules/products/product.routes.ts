@@ -8,16 +8,35 @@ import { validateAndSanitizeImage } from '../../utils/imageValidation.js';
 import { paginationQuerySchema } from '../../utils/pagination.js';
 import { ProductService } from './product.service.js';
 
+const nullableOptionalPrice = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null || (typeof val === 'string' && val.trim() === '')) return null;
+    return val;
+  },
+  z.coerce.number().min(0).nullable().optional(),
+);
+
+const nullableOptionalUuid = z.preprocess(
+  (val) => {
+    if (val === undefined) return undefined;
+    if (val === null || (typeof val === 'string' && val.trim() === '')) return null;
+    return val;
+  },
+  z.string().uuid().nullable().optional(),
+);
+
 const createProductSchema = z.object({
   name: z.string().trim().min(1).max(250),
   sku: z.string().trim().min(1).max(100),
   barcode: z.string().trim().max(120).nullable().optional(),
   hsnSac: z.string().trim().max(30).nullable().optional(),
   description: z.string().trim().max(2000).nullable().optional(),
-  categoryId: z.string().uuid().nullable().optional(),
+  categoryId: nullableOptionalUuid,
+  preferredSupplierId: nullableOptionalUuid,
   unitId: z.string().uuid(),
   purchasePrice: z.coerce.number().min(0),
-  sellingPrice: z.coerce.number().min(0),
+  sellingPrice: nullableOptionalPrice,
   taxRate: z.coerce.number().min(0).max(100).default(0),
   isTaxExempt: z.boolean().optional().default(false),
   openingStock: z.coerce.number().min(0).optional().default(0),
@@ -37,7 +56,7 @@ const createVariantSchema = z.object({
   barcode: z.string().trim().max(120).nullable().optional(),
   attributes: z.record(z.string()).optional().default({}),
   purchasePrice: z.coerce.number().min(0).nullable().optional(),
-  sellingPrice: z.coerce.number().min(0).nullable().optional(),
+  sellingPrice: nullableOptionalPrice,
   openingStock: z.coerce.number().min(0).optional().default(0),
   warehouseId: z.string().uuid().optional(),
 });

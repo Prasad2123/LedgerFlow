@@ -6,6 +6,7 @@ export interface AuthContext {
   fullName: string;
   emailVerified: boolean;
   mustChangePassword: boolean;
+  platformRole: 'USER' | 'SUPER_ADMIN';
   accessToken: string;
 }
 

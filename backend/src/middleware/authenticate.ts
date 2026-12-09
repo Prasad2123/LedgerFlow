@@ -3,6 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { authIdentities, users } from '../database/schema.js';
 import type { AuthProvider, DatabaseProvider } from '../providers/interfaces.js';
 import { UnauthorizedError } from '../utils/errors.js';
+import { verifyPlatformAdminToken } from '../utils/platformAdminJwt.js';
 
 export const ACCESS_TOKEN_COOKIE = 'lf_access_token';
 export const REFRESH_TOKEN_COOKIE = 'lf_refresh_token';
@@ -29,6 +30,38 @@ export function createAuthenticateMiddleware(authProvider: AuthProvider, dbProvi
         throw new UnauthorizedError('Authentication required');
       }
 
+      const platformAdmin = verifyPlatformAdminToken(token, 'access');
+      if (platformAdmin) {
+        const [adminUser] = await dbProvider.db
+          .select({
+            id: users.id,
+            email: users.email,
+            fullName: users.fullName,
+            emailVerified: users.emailVerified,
+            isActive: users.isActive,
+            platformRole: users.platformRole,
+            mustChangePassword: users.mustChangePassword,
+          })
+          .from(users)
+          .where(eq(users.id, platformAdmin.sub))
+          .limit(1);
+
+        if (!adminUser || !adminUser.isActive || adminUser.platformRole !== 'SUPER_ADMIN') {
+          throw new UnauthorizedError('Super Admin session is invalid or inactive');
+        }
+
+        req.auth = {
+          userId: adminUser.id,
+          email: adminUser.email,
+          fullName: adminUser.fullName,
+          emailVerified: adminUser.emailVerified,
+          mustChangePassword: adminUser.mustChangePassword,
+          platformRole: 'SUPER_ADMIN',
+          accessToken: token,
+        };
+        return next();
+      }
+
       const identity = await authProvider.verifyToken(token);
 
       const userRow = await dbProvider.transaction(async (tx) => {
@@ -39,6 +72,7 @@ export function createAuthenticateMiddleware(authProvider: AuthProvider, dbProvi
             fullName: users.fullName,
             emailVerified: users.emailVerified,
             isActive: users.isActive,
+            platformRole: users.platformRole,
             mustChangePassword: users.mustChangePassword,
           })
           .from(authIdentities)
@@ -68,6 +102,9 @@ export function createAuthenticateMiddleware(authProvider: AuthProvider, dbProvi
             fullName: found.fullName,
             emailVerified: identity.emailVerified || found.emailVerified,
             mustChangePassword: found.mustChangePassword,
+            platformRole: (found.platformRole === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'USER') as
+              | 'USER'
+              | 'SUPER_ADMIN',
           };
         }
 
@@ -81,6 +118,7 @@ export function createAuthenticateMiddleware(authProvider: AuthProvider, dbProvi
         let userId: string;
         let fullName = identity.fullName || identity.email.split('@')[0];
         let mustChangePassword = false;
+        let platformRole: 'USER' | 'SUPER_ADMIN' = 'USER';
 
         if (existingByEmail.length > 0) {
           if (!existingByEmail[0].isActive) {
@@ -89,6 +127,8 @@ export function createAuthenticateMiddleware(authProvider: AuthProvider, dbProvi
           userId = existingByEmail[0].id;
           fullName = existingByEmail[0].fullName;
           mustChangePassword = existingByEmail[0].mustChangePassword;
+          platformRole =
+            existingByEmail[0].platformRole === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'USER';
         } else {
           const inserted = await tx
             .insert(users)
@@ -116,6 +156,7 @@ export function createAuthenticateMiddleware(authProvider: AuthProvider, dbProvi
           fullName,
           emailVerified: identity.emailVerified,
           mustChangePassword,
+          platformRole,
         };
       });
 

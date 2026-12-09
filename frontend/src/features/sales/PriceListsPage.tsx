@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Edit2, Plus, Tag, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { QuickAddCustomerModal, QuickAddProductModal } from '../../components/quick-add';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
@@ -12,7 +13,8 @@ import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { Customer, PaginatedData, Product } from '../../types/api';
-import { formatCurrency } from '../../utils/format';
+import { formatSellingPrice } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 interface PriceListSummary {
   id: string;
@@ -57,6 +59,13 @@ export function PriceListsPage() {
   const [rules, setRules] = useState<RuleDraft[]>([
     { productId: '', minQuantity: '1', customPrice: '', discountPercent: '0' },
   ]);
+  const [custQuickOpen, setCustQuickOpen] = useState(false);
+  const [custInitialName, setCustInitialName] = useState('');
+  const [prodQuickOpen, setProdQuickOpen] = useState(false);
+  const [prodInitialName, setProdInitialName] = useState('');
+  const [pendingRuleIdx, setPendingRuleIdx] = useState<number | null>(null);
+  const [extraCustomers, setExtraCustomers] = useState<Customer[]>([]);
+  const [extraProducts, setExtraProducts] = useState<Product[]>([]);
 
   const listQ = useQuery({
     queryKey: ['price-lists'],
@@ -217,9 +226,22 @@ export function PriceListsPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            <Select label="Assign Customer (Optional)" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+            <Select
+              label="Assign Customer (Optional)"
+              value={customerId}
+              onChange={(e) => setCustomerId(e.target.value)}
+              addNewLabel="Add New Customer"
+              onAddNew={
+                hasPermission('customers:manage')
+                  ? (q) => {
+                      setCustInitialName(q);
+                      setCustQuickOpen(true);
+                    }
+                  : undefined
+              }
+            >
               <option value="">Any / Shared List</option>
-              {(customersQ.data?.items ?? []).map((c) => (
+              {mergeCreated(customersQ.data?.items, extraCustomers).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
@@ -254,11 +276,21 @@ export function PriceListsPage() {
                         p.map((x, i) => (i === idx ? { ...x, productId: e.target.value } : x)),
                       )
                     }
+                    addNewLabel="Add New Product"
+                    onAddNew={
+                      hasPermission('products:create')
+                        ? (q) => {
+                            setProdInitialName(q);
+                            setPendingRuleIdx(idx);
+                            setProdQuickOpen(true);
+                          }
+                        : undefined
+                    }
                   >
                     <option value="">Select product...</option>
-                    {products.map((pr) => (
+                    {mergeCreated(products, extraProducts).map((pr) => (
                       <option key={pr.id} value={pr.id}>
-                        {pr.name} ({formatCurrency(pr.sellingPrice, currency)})
+                        {pr.name} ({formatSellingPrice(pr.sellingPrice, currency)})
                       </option>
                     ))}
                   </Select>
@@ -333,6 +365,33 @@ export function PriceListsPage() {
           </div>
         </form>
       </Modal>
+
+      <QuickAddCustomerModal
+        open={custQuickOpen}
+        onClose={() => setCustQuickOpen(false)}
+        initialName={custInitialName}
+        onCreated={(cust) => {
+          setExtraCustomers((p) => [...p, cust]);
+          setCustomerId(cust.id);
+        }}
+      />
+      <QuickAddProductModal
+        open={prodQuickOpen}
+        onClose={() => {
+          setProdQuickOpen(false);
+          setPendingRuleIdx(null);
+        }}
+        initialName={prodInitialName}
+        onCreated={(prod) => {
+          setExtraProducts((p) => [...p, prod]);
+          if (pendingRuleIdx !== null) {
+            setRules((prev) =>
+              prev.map((x, i) => (i === pendingRuleIdx ? { ...x, productId: prod.id } : x)),
+            );
+          }
+          setPendingRuleIdx(null);
+        }}
+      />
     </div>
   );
 }

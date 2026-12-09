@@ -8,12 +8,14 @@ export function ProtectedRoute({
   children,
   permission,
   allowWithoutOrg = false,
+  requireSuperAdmin = false,
 }: {
   children: React.ReactNode;
   permission?: string;
   allowWithoutOrg?: boolean;
+  requireSuperAdmin?: boolean;
 }) {
-  const { isLoading, isAuthenticated, serviceUnavailable, data, hasPermission } = useAuth();
+  const { isLoading, isAuthenticated, isSuperAdmin, serviceUnavailable, data, hasPermission } = useAuth();
   const location = useLocation();
   usePageSeo({ title: 'LedgerFlow', noindex: true });
 
@@ -31,6 +33,17 @@ export function ProtectedRoute({
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (requireSuperAdmin) {
+    if (!isSuperAdmin) {
+      return <Navigate to="/403" replace />;
+    }
+    return <>{children}</>;
+  }
+
+  if (isSuperAdmin) {
+    return <Navigate to="/admin" replace />;
   }
 
   if (data?.user?.mustChangePassword && location.pathname !== '/change-password') {

@@ -6,6 +6,7 @@ import { Button } from './Button';
 let activeModalCount = 0;
 let previousOverflow = '';
 let previousPaddingRight = '';
+const modalStack: symbol[] = [];
 
 export function lockBodyScroll(): () => void {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
@@ -45,14 +46,24 @@ export function Modal({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  const [stackIndex, setStackIndex] = React.useState(0);
+
   useEffect(() => {
     if (!open) return undefined;
+    const modalToken = Symbol('modal');
+    modalStack.push(modalToken);
+    setStackIndex(modalStack.length - 1);
     const unlock = lockBodyScroll();
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && modalStack[modalStack.length - 1] === modalToken) {
+        e.stopPropagation();
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
+      const idx = modalStack.lastIndexOf(modalToken);
+      if (idx >= 0) modalStack.splice(idx, 1);
       window.removeEventListener('keydown', onKeyDown);
       unlock();
     };
@@ -62,6 +73,7 @@ export function Modal({
 
   return createPortal(
     <div
+      style={stackIndex > 0 ? { zIndex: 100 + stackIndex * 10 } : undefined}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

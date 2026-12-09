@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { requirePermission } from '../../middleware/requirePermission.js';
 import type { DatabaseProvider } from '../../providers/interfaces.js';
 import { paginationQuerySchema } from '../../utils/pagination.js';
+import { AnalyticsService, type AnalyticsRange } from './analytics.service.js';
 import { ReportsService, toCsv } from './reports.service.js';
 
 const reportQuerySchema = paginationQuerySchema.extend({
@@ -16,6 +17,27 @@ const reportQuerySchema = paginationQuerySchema.extend({
 export function createReportsRouter(dbProvider: DatabaseProvider): Router {
   const router = Router();
   const service = new ReportsService(dbProvider);
+  const analyticsService = new AnalyticsService(dbProvider);
+
+  router.get('/analytics', requirePermission('reports:view'), async (req: Request, res: Response, next) => {
+    try {
+      const q = z
+        .object({
+          range: z.enum(['7d', '30d', '90d', 'fy', 'custom']).optional().default('30d'),
+          startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+          endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        })
+        .parse(req.query);
+      const data = await analyticsService.getBusinessAnalytics(req.tenant!.organizationId, {
+        range: q.range as AnalyticsRange,
+        startDate: q.startDate,
+        endDate: q.endDate,
+      });
+      res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.get('/sales', requirePermission('reports:view'), async (req: Request, res: Response, next) => {
     try {

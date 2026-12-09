@@ -19,8 +19,10 @@ import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { PaginationMeta } from '../../types/api';
 import { formatCurrency, formatDate } from '../../utils/format';
+import { VisualAnalyticsTab } from './components/VisualAnalyticsTab';
 
 export type ReportTab =
+  | 'visual'
   | 'sales'
   | 'product-sales'
   | 'customer-sales'
@@ -44,6 +46,7 @@ interface ReportTabMeta {
 }
 
 const REPORT_TABS: ReportTabMeta[] = [
+  { id: 'visual', label: 'Visual Insights' },
   { id: 'sales', label: 'Sales Register', hasDateRange: true, hasSearch: true, serverCsv: true },
   { id: 'product-sales', label: 'Product Margin', hasDateRange: true, hasSearch: true, serverCsv: true },
   { id: 'customer-sales', label: 'Customer Sales', hasDateRange: true, hasSearch: true, serverCsv: true },
@@ -80,7 +83,7 @@ function triggerCsvDownload(filename: string, csvText: string) {
   URL.revokeObjectURL(url);
 }
 
-export function ReportsPage({ initialTab = 'sales' }: { initialTab?: ReportTab }) {
+export function ReportsPage({ initialTab = 'visual' }: { initialTab?: ReportTab }) {
   const { activeOrg } = useAuth();
   const { showToast } = useToast();
   const currency = activeOrg?.currency || 'INR';
@@ -110,6 +113,7 @@ export function ReportsPage({ initialTab = 'sales' }: { initialTab?: ReportTab }
   const reportQ = useQuery({
     queryKey: ['report', tab, queryStr],
     queryFn: () => apiClient.get<unknown>(`/reports/${tab}?${queryStr}`),
+    enabled: tab !== 'visual',
   });
 
   // Normalize heterogeneous report endpoint shapes cleanly
@@ -206,6 +210,8 @@ export function ReportsPage({ initialTab = 'sales' }: { initialTab?: ReportTab }
 
   const renderColumns = (): ColumnDef<ReportRow>[] => {
     switch (tab) {
+      case 'visual':
+        return [];
       case 'sales':
         return [
           { key: 'invoiceNumber', header: 'Invoice #', render: (r) => <span className="font-mono font-medium">{String(r.invoiceNumber)}</span> },
@@ -395,6 +401,8 @@ export function ReportsPage({ initialTab = 'sales' }: { initialTab?: ReportTab }
         ))}
       </div>
 
+      {tab === 'visual' && <VisualAnalyticsTab />}
+
       {tab === 'sales' && summary && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard label="Gross Billed Revenue" value={formatCurrency(String(summary.grossRevenue ?? 0), currency)} icon={IndianRupee} />
@@ -502,6 +510,7 @@ export function ReportsPage({ initialTab = 'sales' }: { initialTab?: ReportTab }
         </div>
       )}
 
+      {tab !== 'visual' && (
       <Card className="p-0 overflow-hidden">
         <DataTable
           columns={renderColumns()}
@@ -580,6 +589,7 @@ export function ReportsPage({ initialTab = 'sales' }: { initialTab?: ReportTab }
           }
         />
       </Card>
+      )}
     </div>
   );
 }

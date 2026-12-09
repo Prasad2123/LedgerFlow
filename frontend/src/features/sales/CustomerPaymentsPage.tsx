@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Printer } from 'lucide-react';
 import { useState } from 'react';
+import { QuickAddCustomerModal } from '../../components/quick-add';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader, StatusBadge } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
@@ -11,6 +12,7 @@ import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { Customer, PaginatedData, PaymentRecord, SalesInvoice } from '../../types/api';
 import { formatCurrency, formatDate, todayIso } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 interface TdsRow {
   entry: {
@@ -27,13 +29,16 @@ interface TdsRow {
 }
 
 export function CustomerPaymentsPage() {
-  const { activeOrg } = useAuth();
+  const { activeOrg, hasPermission } = useAuth();
   const { showToast } = useToast();
   const qc = useQueryClient();
   const currency = activeOrg?.currency || 'INR';
 
   const [tab, setTab] = useState<'receipts' | 'refunds' | 'tds'>('receipts');
   const [modalOpen, setModalOpen] = useState(false);
+  const [custQuickOpen, setCustQuickOpen] = useState(false);
+  const [custInitialName, setCustInitialName] = useState('');
+  const [extraCustomers, setExtraCustomers] = useState<Customer[]>([]);
 
   const [customerId, setCustomerId] = useState('');
   const [invoiceId, setInvoiceId] = useState('');
@@ -238,9 +243,22 @@ export function CustomerPaymentsPage() {
         title={tab === 'receipts' ? 'Record Customer Receipt' : tab === 'refunds' ? 'Issue Customer Refund' : 'Record TDS Entry'}
       >
         <div className="space-y-3">
-          <Select label="Customer" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+          <Select
+            label="Customer"
+            value={customerId}
+            onChange={(e) => setCustomerId(e.target.value)}
+            addNewLabel="Add New Customer"
+            onAddNew={
+              hasPermission('customers:manage')
+                ? (q) => {
+                    setCustInitialName(q);
+                    setCustQuickOpen(true);
+                  }
+                : undefined
+            }
+          >
             <option value="">Select Customer...</option>
-            {(customersQ.data?.items ?? []).map((c) => (
+            {mergeCreated(customersQ.data?.items, extraCustomers).map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </Select>
@@ -298,6 +316,16 @@ export function CustomerPaymentsPage() {
           </div>
         </div>
       </Modal>
+
+      <QuickAddCustomerModal
+        open={custQuickOpen}
+        onClose={() => setCustQuickOpen(false)}
+        initialName={custInitialName}
+        onCreated={(cust) => {
+          setExtraCustomers((p) => [...p, cust]);
+          setCustomerId(cust.id);
+        }}
+      />
     </div>
   );
 }

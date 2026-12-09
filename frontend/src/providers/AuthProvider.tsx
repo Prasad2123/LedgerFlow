@@ -10,6 +10,7 @@ interface AuthConfigResponse {
 interface AuthContextValue {
   isLoading: boolean;
   isAuthenticated: boolean;
+  isSuperAdmin: boolean;
   sessionExpired: boolean;
   serviceUnavailable: boolean;
   emailVerificationRequired: boolean;
@@ -112,12 +113,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const activeOrg =
     data?.memberships.find((m) => m.organizationId === data.activeOrganizationId) ?? null;
+  const isSuperAdmin =
+    data?.role === 'SUPER_ADMIN' || data?.user?.role === 'SUPER_ADMIN';
 
   return (
     <AuthContext.Provider
       value={{
         isLoading,
         isAuthenticated: Boolean(data?.user),
+        isSuperAdmin,
         sessionExpired,
         serviceUnavailable,
         emailVerificationRequired,

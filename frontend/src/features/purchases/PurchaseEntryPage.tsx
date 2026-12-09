@@ -3,6 +3,7 @@ import { Decimal } from 'decimal.js';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { QuickAddProductModal, QuickAddSupplierModal } from '../../components/quick-add';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
@@ -13,6 +14,7 @@ import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { PaginatedData, Product, Supplier } from '../../types/api';
 import { formatCurrency, todayIso } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 interface PurchaseLine {
   productId: string;
@@ -23,10 +25,18 @@ interface PurchaseLine {
 }
 
 export function PurchaseEntryPage() {
-  const { activeOrg } = useAuth();
+  const { activeOrg, hasPermission } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const currency = activeOrg?.currency || 'INR';
+
+  const [supQuickOpen, setSupQuickOpen] = useState(false);
+  const [supInitialName, setSupInitialName] = useState('');
+  const [prodQuickOpen, setProdQuickOpen] = useState(false);
+  const [prodInitialName, setProdInitialName] = useState('');
+  const [pendingProdLineIdx, setPendingProdLineIdx] = useState<number | null>(null);
+  const [extraSuppliers, setExtraSuppliers] = useState<Supplier[]>([]);
+  const [extraProducts, setExtraProducts] = useState<Product[]>([]);
 
   const [supplierId, setSupplierId] = useState('');
   const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState('');
@@ -53,22 +63,33 @@ export function PurchaseEntryPage() {
     queryFn: () => apiClient.get<PaginatedData<Product>>('/products?limit=100&status=active'),
   });
 
-  const productsList = productsQ.data?.items ?? [];
+  const productsList = mergeCreated(productsQ.data?.items, extraProducts);
+  const suppliersList = mergeCreated(suppliersQ.data?.items, extraSuppliers);
 
-  const handleProductChange = (index: number, productId: string) => {
-    const prod = productsList.find((p) => p.id === productId);
+  const applyProductToLine = (index: number, prod: Product) => {
     setLines((prev) =>
       prev.map((l, idx) =>
         idx === index
           ? {
               ...l,
-              productId,
-              unitCost: prod ? String(Number(prod.purchasePrice)) : l.unitCost,
-              taxRate: prod ? String(Number(prod.taxRate)) : l.taxRate,
+              productId: prod.id,
+              unitCost: String(Number(prod.purchasePrice)),
+              taxRate: String(Number(prod.taxRate)),
             }
           : l,
       ),
     );
+  };
+
+  const handleProductChange = (index: number, productId: string) => {
+    const prod = productsList.find((p) => p.id === productId);
+    if (!prod) {
+      setLines((prev) =>
+        prev.map((l, idx) => (idx === index ? { ...l, productId: '' } : l)),
+      );
+      return;
+    }
+    applyProductToLine(index, prod);
   };
 
   const updateLine = (index: number, patch: Partial<PurchaseLine>) => {
@@ -145,9 +166,23 @@ export function PurchaseEntryPage() {
 
       <Card className="p-5 space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-          <Select label="Supplier" required value={supplierId} onChange={(e) => setSupplierId(e.target.value)}>
+          <Select
+            label="Supplier"
+            required
+            value={supplierId}
+            onChange={(e) => setSupplierId(e.target.value)}
+            addNewLabel="Add New Supplier"
+            onAddNew={
+              hasPermission('suppliers:manage')
+                ? (q) => {
+                    setSupInitialName(q);
+                    setSupQuickOpen(true);
+                  }
+                : undefined
+            }
+          >
             <option value="">Select Supplier</option>
-            {suppliersQ.data?.items.map((s) => (
+            {suppliersList.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
               </option>
@@ -193,6 +228,16 @@ export function PurchaseEntryPage() {
                         aria-label={`Product line ${idx + 1}`}
                         value={line.productId}
                         onChange={(e) => handleProductChange(idx, e.target.value)}
+                        addNewLabel="Add New Product"
+                        onAddNew={
+                          hasPermission('products:create')
+                            ? (q) => {
+                                setProdInitialName(q);
+                                setPendingProdLineIdx(idx);
+                                setProdQuickOpen(true);
+                              }
+                            : undefined
+                        }
                       >
                         <option value="">Select Product</option>
                         {productsList.map((p) => (
@@ -356,6 +401,31 @@ export function PurchaseEntryPage() {
           </div>
         </div>
       </Card>
+
+      <QuickAddSupplierModal
+        open={supQuickOpen}
+        onClose={() => setSupQuickOpen(false)}
+        initialName={supInitialName}
+        onCreated={(sup) => {
+          setExtraSuppliers((p) => [...p, sup]);
+          setSupplierId(sup.id);
+        }}
+      />
+      <QuickAddProductModal
+        open={prodQuickOpen}
+        onClose={() => {
+          setProdQuickOpen(false);
+          setPendingProdLineIdx(null);
+        }}
+        initialName={prodInitialName}
+        onCreated={(prod) => {
+          setExtraProducts((p) => [...p, prod]);
+          if (pendingProdLineIdx !== null) {
+            applyProductToLine(pendingProdLineIdx, prod);
+          }
+          setPendingProdLineIdx(null);
+        }}
+      />
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { Router, type Request, type Response } from 'express';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -16,6 +17,7 @@ import { validateBody } from '../../middleware/validate.js';
 import type { AuthProvider, AuthSession, DatabaseProvider } from '../../providers/interfaces.js';
 import { getCookieBaseOptions } from '../../utils/cookies.js';
 import { AppError, BadRequestError, ForbiddenError, NotFoundError, ServiceUnavailableError, UnauthorizedError } from '../../utils/errors.js';
+import { signPlatformAdminTokens, verifyPlatformAdminToken } from '../../utils/platformAdminJwt.js';
 import { onboardingSchema, OrganizationService } from '../organizations/organization.service.js';
 
 const registerSchema = z.object({
@@ -305,6 +307,51 @@ export function createAuthRouter(authProvider: AuthProvider, dbProvider: Databas
           preferredOrgId = activeMatches[0].organizationId;
         }
 
+        // Handle Platform Super Admin sign-in using bcrypt password hash in PostgreSQL + signed JWT
+        const [maybeAdmin] = await dbProvider.db
+          .select()
+          .from(users)
+          .where(eq(users.email, loginEmail))
+          .limit(1);
+
+        if (maybeAdmin && maybeAdmin.platformRole === 'SUPER_ADMIN' && maybeAdmin.passwordHash) {
+          if (!maybeAdmin.isActive) {
+            clearSessionCookies(res);
+            throw new UnauthorizedError('Super Admin account is deactivated');
+          }
+          const ok = await bcrypt.compare(password, maybeAdmin.passwordHash);
+          if (!ok) {
+            throw new UnauthorizedError('Invalid email or password');
+          }
+          await dbProvider.db
+            .update(users)
+            .set({ lastLoginAt: new Date(), updatedAt: new Date() })
+            .where(eq(users.id, maybeAdmin.id));
+
+          const adminSession = signPlatformAdminTokens({ id: maybeAdmin.id, email: maybeAdmin.email });
+          clearSessionCookies(res);
+          setSessionCookies(res, adminSession);
+
+          res.json({
+            success: true,
+            data: {
+              user: {
+                id: maybeAdmin.id,
+                email: maybeAdmin.email,
+                fullName: maybeAdmin.fullName,
+                emailVerified: maybeAdmin.emailVerified,
+                mustChangePassword: false,
+                role: 'SUPER_ADMIN',
+              },
+              role: 'SUPER_ADMIN',
+              memberships: [],
+              requiresOnboarding: false,
+              mustChangePassword: false,
+            },
+          });
+          return;
+        }
+
         const { identity, session } = await authProvider.signIn(loginEmail, password);
 
         const userRow = await dbProvider.transaction(async (tx) => {
@@ -319,6 +366,10 @@ export function createAuthRouter(authProvider: AuthProvider, dbProvider: Databas
               clearSessionCookies(res);
               throw new UnauthorizedError('Your employee account has been deactivated. Contact your Business Owner.');
             }
+            await tx
+              .update(users)
+              .set({ lastLoginAt: new Date(), updatedAt: new Date() })
+              .where(eq(users.id, existing[0].id));
             await tx
               .insert(authIdentities)
               .values({
@@ -336,6 +387,7 @@ export function createAuthRouter(authProvider: AuthProvider, dbProvider: Databas
               email: identity.email.toLowerCase(),
               fullName: identity.fullName || identity.email.split('@')[0],
               emailVerified: identity.emailVerified,
+              lastLoginAt: new Date(),
             })
             .returning();
 
@@ -362,6 +414,8 @@ export function createAuthRouter(authProvider: AuthProvider, dbProvider: Databas
           memberships[0]?.organizationId;
         setSessionCookies(res, session, activeOrgId);
 
+        const role = userRow.platformRole === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : 'USER';
+
         res.json({
           success: true,
           data: {
@@ -371,7 +425,9 @@ export function createAuthRouter(authProvider: AuthProvider, dbProvider: Databas
               fullName: userRow.fullName,
               emailVerified: userRow.emailVerified,
               mustChangePassword: userRow.mustChangePassword,
+              role,
             },
+            role,
             memberships,
             requiresOnboarding: memberships.length === 0,
             mustChangePassword: userRow.mustChangePassword,
@@ -388,6 +444,16 @@ export function createAuthRouter(authProvider: AuthProvider, dbProvider: Databas
       const refreshToken = req.cookies?.[REFRESH_TOKEN_COOKIE];
       if (!refreshToken) {
         throw new UnauthorizedError('Refresh token missing');
+      }
+      const adminPayload = verifyPlatformAdminToken(refreshToken, 'refresh');
+      if (adminPayload) {
+        const freshSession = signPlatformAdminTokens({
+          id: adminPayload.sub,
+          email: adminPayload.email,
+        });
+        setSessionCookies(res, freshSession);
+        res.json({ success: true, data: { refreshed: true } });
+        return;
       }
       const { session } = await authProvider.refreshSession(refreshToken);
       setSessionCookies(res, session);
@@ -495,6 +561,29 @@ export function createAuthRouter(authProvider: AuthProvider, dbProvider: Databas
 
   router.get('/me', authenticate, async (req: Request, res: Response, next) => {
     try {
+      if (req.auth!.platformRole === 'SUPER_ADMIN') {
+        res.json({
+          success: true,
+          data: {
+            user: {
+              id: req.auth!.userId,
+              email: req.auth!.email,
+              fullName: req.auth!.fullName,
+              emailVerified: req.auth!.emailVerified,
+              mustChangePassword: false,
+              role: 'SUPER_ADMIN',
+            },
+            role: 'SUPER_ADMIN',
+            memberships: [],
+            activeOrganizationId: null,
+            roles: ['SUPER_ADMIN'],
+            permissions: [],
+            requiresOnboarding: false,
+          },
+        });
+        return;
+      }
+
       const memberships = await orgService.getUserMemberships(req.auth!.userId);
       let activeOrganizationId: string | null = null;
       let permissions: string[] = [];
@@ -534,7 +623,9 @@ export function createAuthRouter(authProvider: AuthProvider, dbProvider: Databas
             fullName: req.auth!.fullName,
             emailVerified: req.auth!.emailVerified,
             mustChangePassword: req.auth!.mustChangePassword,
+            role: req.auth!.platformRole,
           },
+          role: req.auth!.platformRole,
           memberships,
           activeOrganizationId,
           roles,

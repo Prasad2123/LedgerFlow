@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
+import { QuickAddCustomerModal, QuickAddSupplierModal } from '../../components/quick-add';
 import { Button } from '../../components/ui/Button';
 import { PageHeader, StatusBadge } from '../../components/ui/Card';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
@@ -12,9 +13,10 @@ import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 import type { Customer, PaginatedData, PaymentRecord, Supplier } from '../../types/api';
 import { formatCurrency, formatDate, todayIso } from '../../utils/format';
+import { mergeCreated } from '../../utils/queryInvalidation';
 
 export function PaymentsPage() {
-  const { activeOrg } = useAuth();
+  const { activeOrg, hasPermission } = useAuth();
   const { showToast } = useToast();
   const qc = useQueryClient();
   const currency = activeOrg?.currency || 'INR';
@@ -23,6 +25,12 @@ export function PaymentsPage() {
   const [search, setSearch] = useState('');
   const [direction, setDirection] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [custQuickOpen, setCustQuickOpen] = useState(false);
+  const [custInitialName, setCustInitialName] = useState('');
+  const [supQuickOpen, setSupQuickOpen] = useState(false);
+  const [supInitialName, setSupInitialName] = useState('');
+  const [extraCustomers, setExtraCustomers] = useState<Customer[]>([]);
+  const [extraSuppliers, setExtraSuppliers] = useState<Supplier[]>([]);
 
   const [partyType, setPartyType] = useState<'customer' | 'supplier'>('customer');
   const [partyId, setPartyId] = useState('');
@@ -168,15 +176,31 @@ export function PaymentsPage() {
             required
             value={partyId}
             onChange={(e) => setPartyId(e.target.value)}
+            addNewLabel={partyType === 'customer' ? 'Add New Customer' : 'Add New Supplier'}
+            onAddNew={
+              partyType === 'customer'
+                ? hasPermission('customers:manage')
+                  ? (q) => {
+                      setCustInitialName(q);
+                      setCustQuickOpen(true);
+                    }
+                  : undefined
+                : hasPermission('suppliers:manage')
+                  ? (q) => {
+                      setSupInitialName(q);
+                      setSupQuickOpen(true);
+                    }
+                  : undefined
+            }
           >
             <option value="">Select...</option>
             {partyType === 'customer'
-              ? customersQ.data?.items.map((c) => (
+              ? mergeCreated(customersQ.data?.items, extraCustomers).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>
                 ))
-              : suppliersQ.data?.items.map((s) => (
+              : mergeCreated(suppliersQ.data?.items, extraSuppliers).map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
@@ -221,6 +245,25 @@ export function PaymentsPage() {
           </div>
         </div>
       </Modal>
+
+      <QuickAddCustomerModal
+        open={custQuickOpen}
+        onClose={() => setCustQuickOpen(false)}
+        initialName={custInitialName}
+        onCreated={(cust) => {
+          setExtraCustomers((p) => [...p, cust]);
+          setPartyId(cust.id);
+        }}
+      />
+      <QuickAddSupplierModal
+        open={supQuickOpen}
+        onClose={() => setSupQuickOpen(false)}
+        initialName={supInitialName}
+        onCreated={(sup) => {
+          setExtraSuppliers((p) => [...p, sup]);
+          setPartyId(sup.id);
+        }}
+      />
     </div>
   );
 }

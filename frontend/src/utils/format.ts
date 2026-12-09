@@ -13,6 +13,22 @@ export function formatCurrency(amount: string | number | null | undefined, curre
   }
 }
 
+export function hasSellingPrice(price: string | number | null | undefined): boolean {
+  if (price === null || price === undefined) return false;
+  const trimmed = String(price).trim();
+  if (!trimmed) return false;
+  return !Number.isNaN(Number(trimmed));
+}
+
+export function formatSellingPrice(
+  price: string | number | null | undefined,
+  currency = 'INR',
+  fallback = 'Set at billing',
+): string {
+  if (!hasSellingPrice(price)) return fallback;
+  return formatCurrency(price, currency);
+}
+
 export function formatNumber(val: string | number | null | undefined, decimals = 2): string {
   const num = Number(val ?? 0);
   if (Number.isNaN(num)) return '0';
