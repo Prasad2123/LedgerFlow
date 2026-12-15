@@ -3,7 +3,7 @@ import { usePageSeo } from '../../utils/seo';
 
 export function PrivacyPage() {
   usePageSeo({
-    title: 'Privacy Policy — LedgerFlow',
+    title: 'Privacy Policy | LedgerFlow',
     description: 'How LedgerFlow protects organization inventory, billing records, and authentication credentials.',
     canonicalPath: '/privacy',
   });
@@ -11,7 +11,7 @@ export function PrivacyPage() {
   return (
     <div className="bg-surface-bg py-14">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="bg-surface border border-line rounded-xl p-7 sm:p-9 shadow-card space-y-5">
+        <div className="bg-surface border border-line rounded-md p-7 sm:p-9 space-y-5">
           <h1 className="text-3xl font-semibold text-ink">Privacy Policy</h1>
           <p className="text-sm text-ink-secondary">Last updated: December 2026</p>
 
@@ -19,8 +19,8 @@ export function PrivacyPage() {
             <section className="space-y-1.5">
               <h2 className="text-base font-semibold text-ink">1. Business &amp; Organization Data Ownership</h2>
               <p>
-                All business records—including product catalogs, stock balances, invoices, purchase bills,
-                party ledgers, and employee memberships—remain strictly owned by and isolated to your
+                All business records, including product catalogs, stock balances, invoices, purchase bills,
+                party ledgers, and employee memberships, remain strictly owned by and isolated to your
                 registered LedgerFlow organization.
               </p>
             </section>
@@ -54,7 +54,7 @@ export function PrivacyPage() {
 
 export function TermsPage() {
   usePageSeo({
-    title: 'Terms of Service — LedgerFlow',
+    title: 'Terms of Service | LedgerFlow',
     description: 'Platform usage terms for business owners and authorized staff members on LedgerFlow.',
     canonicalPath: '/terms',
   });
@@ -62,7 +62,7 @@ export function TermsPage() {
   return (
     <div className="bg-surface-bg py-14">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="bg-surface border border-line rounded-xl p-7 sm:p-9 shadow-card space-y-5">
+        <div className="bg-surface border border-line rounded-md p-7 sm:p-9 space-y-5">
           <h1 className="text-3xl font-semibold text-ink">Terms of Service</h1>
           <p className="text-sm text-ink-secondary">Last updated: December 2026</p>
 

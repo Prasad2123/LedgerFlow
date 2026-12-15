@@ -7,6 +7,7 @@ import { Card, PageHeader, StatusBadge } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -69,8 +70,7 @@ export function SupplierPayoutsPage({ initialMode = 'payouts' }: { initialMode?:
         idempotencyKey: `sup-${tab}-${Date.now()}`,
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['supplier-payments-list'] });
-      qc.invalidateQueries({ queryKey: ['purchases-payouts'] });
+      syncEntity(qc, 'payments', { businessId: activeOrg?.organizationId });
       showToast('success', tab === 'payouts' ? 'Supplier payout recorded' : 'Supplier refund recorded');
       setModalOpen(false);
       setAmount('');
@@ -136,9 +136,9 @@ export function SupplierPayoutsPage({ initialMode = 'payouts' }: { initialMode?:
               <tr key={r.id}>
                 <td className="px-4 py-3 font-medium">{r.paymentNumber}</td>
                 <td className="px-4 py-3">{formatDate(r.paymentDate)}</td>
-                <td className="px-4 py-3">{r.supplierName || '—'}</td>
+                <td className="px-4 py-3">{r.supplierName || '-'}</td>
                 <td className="px-4 py-3 uppercase text-xs">{r.paymentMethod.replace('_', ' ')}</td>
-                <td className="px-4 py-3">{r.referenceNumber || '—'}</td>
+                <td className="px-4 py-3">{r.referenceNumber || '-'}</td>
                 <td className="px-4 py-3"><StatusBadge status={r.direction} /></td>
                 <td className="px-4 py-3 text-right font-semibold">{formatCurrency(r.amount, currency)}</td>
               </tr>

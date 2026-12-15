@@ -373,9 +373,9 @@ export function DocumentShowcase() {
       className="py-16 lg:py-24 bg-surface-bg border-b border-line scroll-mt-20"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="max-w-3xl mx-auto text-center mb-12">
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand mb-2">
-            Interactive Document Showcase
+        <div className="max-w-3xl mb-10">
+          <p className="border-l-2 border-brand pl-3 text-xs font-mono uppercase tracking-[0.14em] text-ink-secondary mb-2.5">
+            01 / Interactive Document Showcase
           </p>
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-semibold text-ink tracking-tight">
             Every Business Document. One Connected Workflow.
@@ -408,9 +408,9 @@ export function DocumentShowcase() {
                     role="tab"
                     aria-selected={isSelected}
                     onClick={() => setSelectedId(doc.id)}
-                    className={`w-full text-left px-3 py-2.5 rounded-lg border text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-colors ${
+                    className={`w-full text-left px-3 py-2.5 rounded-md border text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-colors ${
                       isSelected
-                        ? 'bg-surface border-brand text-brand shadow-card'
+                        ? 'bg-surface border-brand text-brand'
                         : 'bg-transparent border-transparent text-ink-secondary hover:bg-surface hover:border-line hover:text-ink'
                     }`}
                   >
@@ -423,13 +423,13 @@ export function DocumentShowcase() {
           </div>
 
           {/* CENTER: Active Document Details & Benefits */}
-          <div className="lg:col-span-4 bg-surface border border-line rounded-xl p-6 shadow-card min-h-[420px] flex flex-col justify-between transition-all duration-150">
+          <div className="lg:col-span-4 bg-surface border border-line rounded-md p-6 min-h-[420px] flex flex-col justify-between transition-colors duration-150">
             <div className="space-y-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-block px-2.5 py-0.5 rounded text-[11px] font-semibold bg-brand-light text-brand">
+              <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
+                <span className="border-l-2 border-brand pl-2.5 text-[11px] font-mono uppercase tracking-[0.12em] text-ink-secondary">
                   {activeDoc.category}
                 </span>
-                <span className="text-[11px] text-ink-muted">Verified Module</span>
+                <span className="text-[11px] font-mono text-ink-muted">Verified</span>
               </div>
 
               <h3 className="text-xl font-semibold text-ink">{activeDoc.title}</h3>
@@ -465,7 +465,7 @@ export function DocumentShowcase() {
           </div>
 
           {/* RIGHT: Crisp Light-Neutral Realistic Document Sheet Preview */}
-          <div className="lg:col-span-5 bg-[#FFFFFF] text-[#17212B] border border-[#DCE3E9] rounded-xl shadow-modal p-5 sm:p-6 min-h-[420px] flex flex-col justify-between">
+          <div className="lg:col-span-5 bg-[#FFFFFF] text-[#17212B] border border-[#DCE3E9] rounded-md p-5 sm:p-6 min-h-[420px] flex flex-col justify-between">
             <div className="space-y-4">
               {/* Document Sheet Header */}
               <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#DCE3E9]">

@@ -1,18 +1,23 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Decimal } from 'decimal.js';
 import { Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { QuickAddProductModal, QuickAddSupplierModal } from '../../components/quick-add';
+import {
+  QuickAddProductModal,
+  QuickAddSupplierModal,
+  QuickAddWarehouseModal,
+} from '../../components/quick-add';
 import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
-import type { PaginatedData, Product, Supplier } from '../../types/api';
+import type { PaginatedData, Product, Supplier, Warehouse } from '../../types/api';
 import { formatCurrency, todayIso } from '../../utils/format';
 import { mergeCreated } from '../../utils/queryInvalidation';
 
@@ -27,6 +32,7 @@ interface PurchaseLine {
 export function PurchaseEntryPage() {
   const { activeOrg, hasPermission } = useAuth();
   const { showToast } = useToast();
+  const qc = useQueryClient();
   const navigate = useNavigate();
   const currency = activeOrg?.currency || 'INR';
 
@@ -39,6 +45,7 @@ export function PurchaseEntryPage() {
   const [extraProducts, setExtraProducts] = useState<Product[]>([]);
 
   const [supplierId, setSupplierId] = useState('');
+  const [warehouseId, setWarehouseId] = useState('');
   const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(todayIso());
   const [dueDate, setDueDate] = useState('');
@@ -48,6 +55,9 @@ export function PurchaseEntryPage() {
   const [paidAmount, setPaidAmount] = useState('0');
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'upi' | 'card' | 'bank_transfer'>('bank_transfer');
   const [referenceNumber, setReferenceNumber] = useState('');
+  const [whQuickOpen, setWhQuickOpen] = useState(false);
+  const [whInitialName, setWhInitialName] = useState('');
+  const [extraWarehouses, setExtraWarehouses] = useState<Warehouse[]>([]);
 
   const [lines, setLines] = useState<PurchaseLine[]>([
     { productId: '', quantity: '1', unitCost: '0', discountAmount: '0', taxRate: '0' },
@@ -61,6 +71,11 @@ export function PurchaseEntryPage() {
   const productsQ = useQuery({
     queryKey: ['products-select', activeOrg?.organizationId],
     queryFn: () => apiClient.get<PaginatedData<Product>>('/products?limit=100&status=active'),
+  });
+
+  const warehousesQ = useQuery({
+    queryKey: ['warehouses-purchase', activeOrg?.organizationId],
+    queryFn: () => apiClient.get<Warehouse[]>('/warehouses'),
   });
 
   const productsList = mergeCreated(productsQ.data?.items, extraProducts);
@@ -124,6 +139,7 @@ export function PurchaseEntryPage() {
 
       return apiClient.post<{ purchase: { id: string } }>('/purchases', {
         supplierId,
+        warehouseId: warehouseId || undefined,
         supplierInvoiceNumber: supplierInvoiceNumber || undefined,
         purchaseDate,
         dueDate: dueDate || undefined,
@@ -148,6 +164,7 @@ export function PurchaseEntryPage() {
       });
     },
     onSuccess: (res) => {
+      syncEntity(qc, 'purchases', { businessId: activeOrg?.organizationId });
       showToast('success', receiveImmediately ? 'Purchase received and stock updated' : 'Purchase saved as draft');
       navigate(`/purchases/${res.purchase.id}`);
     },
@@ -165,7 +182,7 @@ export function PurchaseEntryPage() {
       />
 
       <Card className="p-5 space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <Select
             label="Supplier"
             required
@@ -185,6 +202,27 @@ export function PurchaseEntryPage() {
             {suppliersList.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="Receive Inventory"
+            value={warehouseId}
+            onChange={(e) => setWarehouseId(e.target.value)}
+            addNewLabel="Add New Warehouse"
+            onAddNew={
+              hasPermission('warehouses:manage')
+                ? (q) => {
+                    setWhInitialName(q);
+                    setWhQuickOpen(true);
+                  }
+                : undefined
+            }
+          >
+            <option value="">Default Linked Inventory</option>
+            {mergeCreated(warehousesQ.data, extraWarehouses).map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name} ({w.code}){w.isShared ? ' [Shared]' : ''}
               </option>
             ))}
           </Select>
@@ -409,6 +447,15 @@ export function PurchaseEntryPage() {
         onCreated={(sup) => {
           setExtraSuppliers((p) => [...p, sup]);
           setSupplierId(sup.id);
+        }}
+      />
+      <QuickAddWarehouseModal
+        open={whQuickOpen}
+        onClose={() => setWhQuickOpen(false)}
+        initialName={whInitialName}
+        onCreated={(wh) => {
+          setExtraWarehouses((p) => [...p, wh]);
+          setWarehouseId(wh.id);
         }}
       />
       <QuickAddProductModal

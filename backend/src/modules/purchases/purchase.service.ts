@@ -163,7 +163,7 @@ export class PurchaseService {
       })
       .from(products)
       .innerJoin(units, eq(units.id, products.unitId))
-      .where(and(eq(products.organizationId, organizationId), inArray(products.id, productIds)));
+      .where(inArray(products.id, productIds));
 
     const prodMap = new Map(prodRows.map((p) => [p.id, p]));
 
@@ -175,12 +175,7 @@ export class PurchaseService {
         ? await tx
             .select()
             .from(productVariants)
-            .where(
-              and(
-                eq(productVariants.organizationId, organizationId),
-                inArray(productVariants.id, variantIds),
-              ),
-            )
+            .where(inArray(productVariants.id, variantIds))
         : [];
     const variantMap = new Map(variantRows.map((v) => [v.id, v]));
 
@@ -309,6 +304,7 @@ export class PurchaseService {
 
     const warehouseId =
       input.warehouseId || (await this.inventoryService.getDefaultWarehouseId(tx, organizationId));
+    await this.inventoryService.assertWarehouseAccess(tx, organizationId, warehouseId, 'write');
     const calc = await this.computePurchaseLines(tx, organizationId, warehouseId, input.items, {
       headerDiscount: input.discountAmount ?? 0,
       shippingCharges: input.shippingCharges,

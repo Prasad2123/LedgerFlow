@@ -8,6 +8,7 @@ import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -64,8 +65,7 @@ export function StockOverviewPage() {
         remarks: adjRemarks,
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['inventory-overview'] });
-      qc.invalidateQueries({ queryKey: ['products'] });
+      syncEntity(qc, 'inventories', { businessId: activeOrg?.organizationId });
       showToast('success', 'Stock updated');
       setAdjustItem(null);
       setAdjRemarks('');
@@ -170,7 +170,7 @@ export function StockOverviewPage() {
       <Modal
         open={Boolean(adjustItem)}
         onClose={() => setAdjustItem(null)}
-        title={`Adjust Stock — ${adjustItem?.name ?? ''}`}
+        title={`Adjust Stock: ${adjustItem?.name ?? ''}`}
       >
         <div className="space-y-4">
           <Select

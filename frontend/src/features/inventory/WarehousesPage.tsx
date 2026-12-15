@@ -8,6 +8,7 @@ import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Textarea } from '../../components/ui/Textarea';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -16,17 +17,47 @@ import { formatCurrency } from '../../utils/format';
 
 interface WarehouseRow {
   id: string;
+  organizationId: string;
+  ownerBusinessName?: string;
   name: string;
   code: string;
   address: string | null;
   contactPerson: string | null;
   contactNumber: string | null;
   isDefault: boolean;
+  accessMode?: 'read_write' | 'sell_only' | 'read_only';
+  isShared?: boolean;
   isActive: boolean;
   totalUnits: string;
   totalInTransit: string;
   totalValuation: string;
   skuCount: number;
+}
+
+interface OwnerPoolResponse {
+  businesses: Array<{
+    id: string;
+    name: string;
+    businessType: string;
+    city: string | null;
+    gstin: string | null;
+  }>;
+  inventories: Array<{
+    id: string;
+    organizationId: string;
+    ownerBusinessName: string;
+    name: string;
+    code: string;
+    address: string | null;
+    links: Array<{
+      id: string;
+      businessId: string;
+      businessName: string;
+      inventoryId: string;
+      isDefault: boolean;
+      accessMode: 'read_write' | 'sell_only' | 'read_only';
+    }>;
+  }>;
 }
 
 interface WarehouseStockRow {
@@ -72,6 +103,45 @@ export function WarehousesPage() {
     queryFn: () => apiClient.get<WarehouseRow[]>(`/warehouses?includeInactive=${includeInactive}`),
   });
 
+  const ownerPoolQ = useQuery({
+    queryKey: ['warehouses-owner-pool', activeOrg?.organizationId],
+    enabled: Boolean(activeOrg?.isOwner && canManage),
+    queryFn: () => apiClient.get<OwnerPoolResponse>('/warehouses/owner-pool'),
+  });
+
+  const linkMutation = useMutation({
+    mutationFn: (payload: {
+      warehouseId: string;
+      targetBusinessId: string;
+      isDefault?: boolean;
+      accessMode?: 'read_write' | 'sell_only' | 'read_only';
+    }) =>
+      apiClient.post(`/warehouses/${payload.warehouseId}/links`, {
+        targetBusinessId: payload.targetBusinessId,
+        isDefault: payload.isDefault,
+        accessMode: payload.accessMode,
+      }),
+    onSuccess: () => {
+      syncEntity(qc, 'inventories', { businessId: activeOrg?.organizationId });
+      showToast('success', 'Business inventory link updated');
+    },
+    onError: (err) => {
+      showToast('error', 'Link update failed', err instanceof ApiClientError ? err.message : undefined);
+    },
+  });
+
+  const unlinkMutation = useMutation({
+    mutationFn: (payload: { warehouseId: string; targetBusinessId: string }) =>
+      apiClient.delete(`/warehouses/${payload.warehouseId}/links/${payload.targetBusinessId}`),
+    onSuccess: () => {
+      syncEntity(qc, 'inventories', { businessId: activeOrg?.organizationId });
+      showToast('success', 'Inventory unlinked from business');
+    },
+    onError: (err) => {
+      showToast('error', 'Cannot unlink inventory', err instanceof ApiClientError ? err.message : undefined);
+    },
+  });
+
   const stockQ = useQuery({
     queryKey: ['warehouse-stock', stockModalWh?.id, stockPage, stockSearch],
     enabled: Boolean(stockModalWh?.id),
@@ -97,7 +167,7 @@ export function WarehousesPage() {
             phone: form.phone || null,
           }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['warehouses'] });
+      syncEntity(qc, 'warehouses', { businessId: activeOrg?.organizationId });
       setFormOpen(false);
       setEditingId(null);
       setForm(emptyForm);
@@ -111,7 +181,7 @@ export function WarehousesPage() {
   const archiveMutation = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/warehouses/${id}`),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['warehouses'] });
+      syncEntity(qc, 'warehouses', { businessId: activeOrg?.organizationId });
       showToast('success', 'Warehouse archived');
     },
     onError: (err) => {
@@ -144,12 +214,16 @@ export function WarehousesPage() {
       header: 'Warehouse',
       render: (w) => (
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="font-medium text-ink">{w.name}</span>
             {w.isDefault && <Badge variant="info">Default</Badge>}
+            {w.isShared && <Badge variant="neutral">Shared from {w.ownerBusinessName}</Badge>}
             {!w.isActive && <Badge variant="neutral">Archived</Badge>}
           </div>
-          <p className="text-xs text-ink-muted font-mono">{w.code}</p>
+          <p className="text-xs text-ink-muted font-mono">
+            {w.code}
+            {w.accessMode && w.accessMode !== 'read_write' ? ` | ${w.accessMode.replace('_', ' ')}` : ''}
+          </p>
         </div>
       ),
     },
@@ -158,8 +232,8 @@ export function WarehousesPage() {
       header: 'Contact',
       render: (w) => (
         <div className="text-xs">
-          <p className="text-ink">{w.contactPerson || '—'}</p>
-          <p className="text-ink-muted">{w.contactNumber || w.address || '—'}</p>
+          <p className="text-ink">{w.contactPerson || '-'}</p>
+          <p className="text-ink-muted">{w.contactNumber || w.address || '-'}</p>
         </div>
       ),
     },
@@ -266,6 +340,129 @@ export function WarehousesPage() {
         />
       </Card>
 
+      {activeOrg?.isOwner && canManage && ownerPoolQ.data && ownerPoolQ.data.inventories.length > 0 && (
+        <Card className="p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line pb-3">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">
+                Multi-Business Inventory Linking
+              </h2>
+              <p className="text-xs text-ink-secondary mt-0.5">
+                Link any inventory warehouse across your businesses so multiple companies can draw and sell from the same stock pool atomically.
+              </p>
+            </div>
+            <span className="text-xs font-mono text-ink-muted">
+              {ownerPoolQ.data.businesses.length} Businesses | {ownerPoolQ.data.inventories.length} Inventories
+            </span>
+          </div>
+
+          <div className="overflow-x-auto border border-line rounded-md">
+            <table className="w-full text-xs text-left border-collapse">
+              <thead className="bg-surface-subtle border-b border-line text-ink-secondary uppercase">
+                <tr>
+                  <th className="px-3 py-2.5 font-semibold min-w-[200px]">Inventory / Warehouse</th>
+                  {ownerPoolQ.data.businesses.map((biz) => (
+                    <th key={biz.id} className="px-3 py-2.5 font-semibold min-w-[160px]">
+                      <div className="truncate">{biz.name}</div>
+                      <div className="text-[10px] font-normal text-ink-muted lowercase">
+                        {biz.businessType}
+                      </div>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {ownerPoolQ.data.inventories.map((inv) => (
+                  <tr key={inv.id} className="hover:bg-surface-subtle/40">
+                    <td className="px-3 py-3 align-top">
+                      <div className="font-medium text-ink">{inv.name}</div>
+                      <div className="text-[11px] font-mono text-ink-muted">
+                        {inv.code} | Owned by {inv.ownerBusinessName}
+                      </div>
+                    </td>
+                    {ownerPoolQ.data.businesses.map((biz) => {
+                      const link = inv.links.find((l) => l.businessId === biz.id);
+                      return (
+                        <td key={biz.id} className="px-3 py-3 align-top">
+                          <div className="space-y-1.5">
+                            <label className="inline-flex items-center gap-2 cursor-pointer text-ink font-medium">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(link)}
+                                disabled={linkMutation.isPending || unlinkMutation.isPending}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    linkMutation.mutate({
+                                      warehouseId: inv.id,
+                                      targetBusinessId: biz.id,
+                                      isDefault: false,
+                                      accessMode: 'read_write',
+                                    });
+                                  } else {
+                                    unlinkMutation.mutate({
+                                      warehouseId: inv.id,
+                                      targetBusinessId: biz.id,
+                                    });
+                                  }
+                                }}
+                              />
+                              <span>{link ? 'Linked' : 'Link'}</span>
+                            </label>
+                            {link && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <select
+                                  aria-label={`Access mode for ${inv.name} in ${biz.name}`}
+                                  value={link.accessMode}
+                                  disabled={linkMutation.isPending}
+                                  onChange={(e) =>
+                                    linkMutation.mutate({
+                                      warehouseId: inv.id,
+                                      targetBusinessId: biz.id,
+                                      isDefault: link.isDefault,
+                                      accessMode: e.target.value as 'read_write' | 'sell_only' | 'read_only',
+                                    })
+                                  }
+                                  className="h-7 px-1.5 rounded border border-line bg-surface text-[11px] text-ink"
+                                >
+                                  <option value="read_write">Read &amp; Write</option>
+                                  <option value="sell_only">Sell Only</option>
+                                  <option value="read_only">Read Only</option>
+                                </select>
+                                {link.isDefault ? (
+                                  <span className="px-1.5 py-0.5 rounded bg-brand-light text-brand font-medium text-[10px]">
+                                    Default
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={linkMutation.isPending}
+                                    onClick={() =>
+                                      linkMutation.mutate({
+                                        warehouseId: inv.id,
+                                        targetBusinessId: biz.id,
+                                        isDefault: true,
+                                        accessMode: link.accessMode,
+                                      })
+                                    }
+                                    className="text-[10px] text-brand hover:underline"
+                                  >
+                                    Make default
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
       <Modal
         open={formOpen}
         onClose={() => setFormOpen(false)}
@@ -333,7 +530,7 @@ export function WarehousesPage() {
       <Modal
         open={Boolean(stockModalWh)}
         onClose={() => setStockModalWh(null)}
-        title={stockModalWh ? `${stockModalWh.name} — Warehouse Stock` : 'Warehouse Stock'}
+        title={stockModalWh ? `${stockModalWh.name} - Warehouse Stock` : 'Warehouse Stock'}
         maxWidth="max-w-5xl"
       >
         <div className="space-y-3">

@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, ilike, or, sql } from 'drizzle-orm';
 import {
   customerPriceLists,
   customers,
@@ -64,8 +64,12 @@ export class QuotationService {
         .where(whereClause);
 
       const rows = await tx
-        .select()
+        .select({
+          ...getTableColumns(quotations),
+          customerPhone: customers.phone,
+        })
         .from(quotations)
+        .leftJoin(customers, eq(customers.id, quotations.customerId))
         .where(whereClause)
         .orderBy(desc(quotations.quotationDate), desc(quotations.createdAt))
         .limit(query.limit)

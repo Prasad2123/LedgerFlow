@@ -39,7 +39,7 @@ export function formatNumber(val: string | number | null | undefined, decimals =
 }
 
 export function formatDate(dateStr: string | null | undefined): string {
-  if (!dateStr) return '—';
+  if (!dateStr) return '-';
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return dateStr;
   return d.toLocaleDateString('en-IN', {

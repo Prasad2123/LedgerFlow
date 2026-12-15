@@ -7,7 +7,7 @@ export function UnauthorizedPage() {
   const navigate = useNavigate();
   return (
     <ErrorPageTemplate
-      code="401 — Unauthorized"
+      code="401 | Unauthorized"
       title="Authentication Required"
       description="Your session is missing or has expired. Please sign in to continue accessing your business workspace."
       icon={Lock}

@@ -114,12 +114,12 @@ export function CustomerDetailPage() {
             </Card>
             <Card className="p-4">
               <p className="text-xs text-ink-secondary">State &amp; GSTIN</p>
-              <p className="text-sm font-medium text-ink mt-1">{d.customer.state || '—'}</p>
+              <p className="text-sm font-medium text-ink mt-1">{d.customer.state || '-'}</p>
               <p className="text-xs text-ink-secondary">{d.customer.gstin || 'Unregistered'}</p>
             </Card>
             <Card className="p-4">
               <p className="text-xs text-ink-secondary">Billing Address</p>
-              <p className="text-xs text-ink mt-1">{d.customer.billingAddress || '—'}</p>
+              <p className="text-xs text-ink mt-1">{d.customer.billingAddress || '-'}</p>
             </Card>
           </div>
 
@@ -178,10 +178,10 @@ export function CustomerDetailPage() {
                             )}
                           </td>
                           <td className="py-2 px-3 text-right">
-                            {row.debit > 0 ? formatCurrency(row.debit, currency) : '—'}
+                            {row.debit > 0 ? formatCurrency(row.debit, currency) : '-'}
                           </td>
                           <td className="py-2 px-3 text-right text-status-successText">
-                            {row.credit > 0 ? formatCurrency(row.credit, currency) : '—'}
+                            {row.credit > 0 ? formatCurrency(row.credit, currency) : '-'}
                           </td>
                           <td className="py-2 pl-3 text-right font-semibold text-ink">
                             {formatCurrency(row.balance, currency)}

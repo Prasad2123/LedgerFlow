@@ -7,6 +7,7 @@ import { Card, PageHeader, StatusBadge } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -48,7 +49,7 @@ export function PurchaseDetailPage() {
   const receiveMutation = useMutation({
     mutationFn: () => apiClient.post(`/purchases/${id}/receive`, {}),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['purchase-detail', id] });
+      syncEntity(qc, 'purchases');
       showToast('success', 'Goods received', 'Inventory balances updated');
     },
     onError: (err) => {
@@ -67,7 +68,7 @@ export function PurchaseDetailPage() {
         idempotencyKey: `pur-pay-${id}-${Date.now()}`,
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['purchase-detail', id] });
+      syncEntity(qc, 'payments');
       showToast('success', 'Payment recorded');
       setPayModal(false);
     },

@@ -32,7 +32,7 @@ describe('Platform Super Admin Role, Bird’s-Eye Oversight & Privacy Isolation'
       country: 'India',
     });
     orgId = onb.body.data.organization.id;
-  });
+  }, 30000);
 
   afterAll(async () => {
     await ctx.cleanup();

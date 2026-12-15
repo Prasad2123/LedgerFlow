@@ -35,13 +35,16 @@ export function createResolveOrganizationMiddleware(dbProvider: DatabaseProvider
         );
       }
 
-      const headerOrgId = req.headers['x-organization-id'];
+      const headerOrgId = req.headers['x-business-id'] || req.headers['x-organization-id'];
+      const queryOrgId = typeof req.query?.businessId === 'string' ? req.query.businessId : null;
       const requestedOrgIdRaw =
         typeof headerOrgId === 'string' && headerOrgId.trim()
           ? headerOrgId.trim()
-          : typeof req.cookies?.[ORG_ID_COOKIE] === 'string' && req.cookies[ORG_ID_COOKIE].trim()
-            ? req.cookies[ORG_ID_COOKIE].trim()
-            : null;
+          : queryOrgId && queryOrgId.trim()
+            ? queryOrgId.trim()
+            : typeof req.cookies?.[ORG_ID_COOKIE] === 'string' && req.cookies[ORG_ID_COOKIE].trim()
+              ? req.cookies[ORG_ID_COOKIE].trim()
+              : null;
 
       if (requestedOrgIdRaw && !uuidSchema.safeParse(requestedOrgIdRaw).success) {
         throw new ForbiddenError('Invalid organization identifier');

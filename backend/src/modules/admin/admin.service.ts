@@ -114,7 +114,7 @@ export class AdminService {
         organizationId: r.organizationId,
         organizationName: r.organizationName,
         businessType: r.businessType,
-        location: [r.city, r.state].filter(Boolean).join(', ') || '—',
+        location: [r.city, r.state].filter(Boolean).join(', ') || '-',
         ownerName: r.ownerName,
         ownerEmail: r.ownerEmail,
         accountStatus: deriveAccountStatus(r.orgActive, r.ownerActive, r.emailVerified),
@@ -205,7 +205,7 @@ export class AdminService {
           organizationName: r.organizationName,
           businessType: r.businessType,
           gstin: r.gstin,
-          location: [r.city, r.state].filter(Boolean).join(', ') || '—',
+          location: [r.city, r.state].filter(Boolean).join(', ') || '-',
           ownerId: r.ownerId,
           ownerName: r.ownerName,
           ownerEmail: r.ownerEmail,
@@ -426,7 +426,7 @@ export class AdminService {
 
   /**
    * Super Admin Profit-Share Analytics (Strict Bird's-Eye View).
-   * Returns aggregated revenue, expenses, net profit & share % per organization ONLY —
+   * Returns aggregated revenue, expenses, net profit & share % per organization ONLY.
    * zero individual invoices, inventory items, or customer/supplier contacts.
    */
   async getProfitShareAnalytics(range: '30d' | '90d' | 'fy' | 'all' = 'fy') {

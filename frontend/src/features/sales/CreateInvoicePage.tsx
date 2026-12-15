@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Decimal } from 'decimal.js';
 import { Barcode, Camera, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -14,6 +14,7 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -36,6 +37,7 @@ interface InvoiceLine {
 export function CreateInvoicePage() {
   const { activeOrg, hasPermission } = useAuth();
   const { showToast } = useToast();
+  const qc = useQueryClient();
   const navigate = useNavigate();
   const currency = activeOrg?.currency || 'INR';
 
@@ -402,6 +404,7 @@ export function CreateInvoicePage() {
       });
     },
     onSuccess: (res, finalizeImmediately) => {
+      syncEntity(qc, 'invoices', { businessId: activeOrg?.organizationId });
       showToast('success', finalizeImmediately ? 'Invoice finalized' : 'Draft invoice saved');
       navigate(`/sales/invoices/${res.invoice.id}`);
     },
@@ -467,7 +470,7 @@ export function CreateInvoicePage() {
             <option value="">Default Warehouse</option>
             {warehousesList.map((w) => (
               <option key={w.id} value={w.id}>
-                {w.name} ({w.code})
+                {w.name} ({w.code}){w.isShared ? ' [Shared]' : ''}
               </option>
             ))}
           </Select>
@@ -582,7 +585,7 @@ export function CreateInvoicePage() {
                         <option value="">Select Product</option>
                         {productsList.map((p) => (
                           <option key={p.id} value={p.id}>
-                            {p.name} ({p.sku}) — Stock: {formatNumber(p.currentStock)} {p.unitShortName}
+                            {p.name} ({p.sku}) | Stock: {formatNumber(p.currentStock)} {p.unitShortName}
                           </option>
                         ))}
                       </Select>

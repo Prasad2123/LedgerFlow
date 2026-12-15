@@ -11,6 +11,8 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
+import { WhatsAppShareButton } from '../../components/WhatsAppShareButton';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -25,6 +27,7 @@ interface QuotationRow {
   validUntil: string | null;
   customerId: string | null;
   customerNameSnapshot: string;
+  customerPhone?: string | null;
   status: string;
   subtotal: string;
   discountAmount: string;
@@ -120,7 +123,7 @@ export function QuotationsPage() {
           })),
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['quotations'] });
+      syncEntity(qc, 'quotations', { businessId: activeOrg?.organizationId });
       setCreateOpen(false);
       setCustomerId('');
       setValidUntil('');
@@ -137,7 +140,7 @@ export function QuotationsPage() {
     mutationFn: ({ id, status }: { id: string; status: string }) =>
       apiClient.post(`/quotations/${id}/status`, { status }),
     onSuccess: (_, vars) => {
-      qc.invalidateQueries({ queryKey: ['quotations'] });
+      syncEntity(qc, 'quotations', { businessId: activeOrg?.organizationId });
       qc.invalidateQueries({ queryKey: ['quotation', vars.id] });
       showToast('success', 'Quotation status updated');
     },
@@ -149,7 +152,7 @@ export function QuotationsPage() {
   const duplicateMutation = useMutation({
     mutationFn: (id: string) => apiClient.post(`/quotations/${id}/duplicate`),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['quotations'] });
+      syncEntity(qc, 'quotations', { businessId: activeOrg?.organizationId });
       showToast('success', 'Quotation duplicated');
     },
   });
@@ -160,8 +163,8 @@ export function QuotationsPage() {
         finalizeImmediately: false,
       }),
     onSuccess: (inv) => {
-      qc.invalidateQueries({ queryKey: ['quotations'] });
-      qc.invalidateQueries({ queryKey: ['invoices'] });
+      syncEntity(qc, 'quotations', { businessId: activeOrg?.organizationId });
+      syncEntity(qc, 'invoices', { businessId: activeOrg?.organizationId });
       showToast('success', `Draft invoice ${inv.invoiceNumber} created`);
       navigate(`/sales/invoices/${inv.id}`);
     },
@@ -173,8 +176,8 @@ export function QuotationsPage() {
   const convertToOrderMutation = useMutation({
     mutationFn: (id: string) => apiClient.post(`/quotations/${id}/convert-to-order`),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['quotations'] });
-      qc.invalidateQueries({ queryKey: ['sales-orders'] });
+      syncEntity(qc, 'quotations', { businessId: activeOrg?.organizationId });
+      syncEntity(qc, 'salesOrders', { businessId: activeOrg?.organizationId });
       showToast('success', 'Converted to Sales Order');
       navigate('/sales/orders');
     },
@@ -196,7 +199,7 @@ export function QuotationsPage() {
     {
       key: 'validUntil',
       header: 'Valid Until',
-      render: (q) => (q.validUntil ? formatDate(q.validUntil) : '—'),
+      render: (q) => (q.validUntil ? formatDate(q.validUntil) : '-'),
     },
     {
       key: 'grandTotal',
@@ -214,6 +217,17 @@ export function QuotationsPage() {
           <Button size="sm" variant="ghost" onClick={() => setDetailId(q.id)}>
             <Eye className="w-3.5 h-3.5" />
           </Button>
+          <WhatsAppShareButton
+            compact
+            variant="ghost"
+            documentType="QUOTATION"
+            documentId={q.id}
+            documentNumber={q.quotationNumber}
+            customerName={q.customerNameSnapshot}
+            customerPhone={q.customerPhone}
+            totalAmount={q.grandTotal}
+            currency={currency}
+          />
           {canManage && q.status === 'draft' && (
             <Button
               size="sm"
@@ -379,7 +393,7 @@ export function QuotationsPage() {
                     <option value="">Select product...</option>
                     {mergeCreated(products, extraProducts).map((pr) => (
                       <option key={pr.id} value={pr.id}>
-                        {pr.name} ({pr.sku}) — {formatSellingPrice(pr.sellingPrice, currency)}
+                        {pr.name} ({pr.sku}) | {formatSellingPrice(pr.sellingPrice, currency)}
                       </option>
                     ))}
                   </Select>
@@ -491,6 +505,15 @@ export function QuotationsPage() {
 
             {canManage && ['draft', 'sent', 'accepted'].includes(detailQ.data.quotation.status) && (
               <div className="flex flex-wrap justify-end gap-2">
+                <WhatsAppShareButton
+                  documentType="QUOTATION"
+                  documentId={detailQ.data.quotation.id}
+                  documentNumber={detailQ.data.quotation.quotationNumber}
+                  customerName={detailQ.data.quotation.customerNameSnapshot}
+                  customerPhone={detailQ.data.quotation.customerPhone}
+                  totalAmount={detailQ.data.quotation.grandTotal}
+                  currency={currency}
+                />
                 {detailQ.data.quotation.status !== 'accepted' && (
                   <Button
                     size="sm"

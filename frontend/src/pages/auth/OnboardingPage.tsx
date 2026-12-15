@@ -1,12 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Building2 } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 import { Button } from '../../components/ui/Button';
-import { Card } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Select } from '../../components/ui/Select';
+import { queryKeys } from '../../lib/queryKeys';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -54,8 +56,9 @@ const onboardingSchema = z
 type OnboardingForm = z.infer<typeof onboardingSchema>;
 
 export function OnboardingPage() {
-  const { data, refreshSession } = useAuth();
+  const { data, activeOrg, refreshSession } = useAuth();
   const { showToast } = useToast();
+  const qc = useQueryClient();
   const navigate = useNavigate();
 
   const {
@@ -80,11 +83,41 @@ export function OnboardingPage() {
   });
 
   const gstRegistered = watch('gstRegistered');
+  const isExistingOwner = Boolean(
+    activeOrg?.isOwner && (data?.memberships.some((m) => m.isOwner) ?? false),
+  );
+  const [selectedInventoryIds, setSelectedInventoryIds] = useState<string[]>([]);
+
+  const ownerPoolQ = useQuery({
+    queryKey: queryKeys.warehouses.pool(activeOrg?.organizationId),
+    queryFn: () =>
+      apiClient.get<{
+        inventories: Array<{
+          id: string;
+          name: string;
+          code: string;
+          ownerBusinessName: string;
+          isDefault: boolean;
+        }>;
+      }>('/warehouses/owner-pool'),
+    enabled: isExistingOwner,
+  });
+  const ownerInventories = ownerPoolQ.data?.inventories ?? [];
+
+  const toggleSharedInventory = (id: string) => {
+    setSelectedInventoryIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
 
   const onSubmit = async (values: OnboardingForm) => {
     try {
-      await apiClient.post('/auth/onboarding/complete', values);
+      await apiClient.post('/auth/onboarding/complete', {
+        ...values,
+        ...(selectedInventoryIds.length > 0 ? { sharedInventoryIds: selectedInventoryIds } : {}),
+      });
       await refreshSession();
+      syncEntity(qc, 'businesses', { businessId: activeOrg?.organizationId });
       showToast('success', 'Business workspace created');
       navigate('/dashboard');
     } catch (err) {
@@ -97,19 +130,29 @@ export function OnboardingPage() {
   return (
     <div className="min-h-screen bg-surface-bg py-8 px-4">
       <div className="max-w-3xl mx-auto">
-        <div className="flex items-center gap-2.5 mb-6">
-          <div className="w-9 h-9 rounded-md bg-brand text-brand-on flex items-center justify-center">
-            <Building2 className="h-5 w-5" strokeWidth={1.75} />
-          </div>
+        <div className="flex items-start justify-between gap-4 pb-5 mb-6 border-b border-line">
           <div>
-            <h1 className="text-xl font-semibold text-ink">Set Up Your Business</h1>
-            <p className="text-xs text-ink-secondary">
+            <p className="border-l-2 border-brand pl-3 text-xs font-mono uppercase tracking-[0.14em] text-ink-muted mb-2">
+              Workspace Setup
+            </p>
+            <h1 className="text-2xl font-semibold text-ink tracking-tight">
+              {isExistingOwner ? 'Create Additional Business' : 'Set Up Your Business'}
+            </h1>
+            <p className="text-sm text-ink-secondary mt-1">
               Configure your organization profile, tax preferences, and invoice defaults
             </p>
           </div>
+          {isExistingOwner && (
+            <Link
+              to="/dashboard"
+              className="text-xs font-medium text-brand hover:underline whitespace-nowrap pt-1"
+            >
+              Back to Workspace
+            </Link>
+          )}
         </div>
 
-        <Card className="p-6">
+        <div className="bg-surface border border-line rounded-lg p-6">
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6" noValidate>
             {errors.root?.message && (
               <div className="p-3 rounded-md bg-status-errorBg border border-status-errorBorder text-xs text-status-errorText">
@@ -220,8 +263,8 @@ export function OnboardingPage() {
                   <option value="UTC">UTC</option>
                 </Select>
                 <Select label="Financial Year Start" {...register('financialYearStartMonth')}>
-                  <option value={4}>April (Apr – Mar)</option>
-                  <option value={1}>January (Jan – Dec)</option>
+                  <option value={4}>April (Apr - Mar)</option>
+                  <option value={1}>January (Jan - Dec)</option>
                 </Select>
                 <Input
                   label="Invoice Prefix"
@@ -237,13 +280,50 @@ export function OnboardingPage() {
               </div>
             </div>
 
+            {ownerInventories.length > 0 && (
+              <div>
+                <h2 className="text-sm font-semibold text-ink border-b border-line pb-2 mb-2">
+                  Shared Inventories (Optional)
+                </h2>
+                <p className="text-xs text-ink-secondary mb-3">
+                  Link existing warehouses so this business can sell directly from shared stock pools,
+                  or leave unchecked to operate with its own default warehouse only.
+                </p>
+                <div className="divide-y divide-line border border-line rounded-md bg-surface-bg">
+                  {ownerInventories.map((inv) => {
+                    const checked = selectedInventoryIds.includes(inv.id);
+                    return (
+                      <label
+                        key={inv.id}
+                        className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm cursor-pointer hover:bg-surface-hover"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleSharedInventory(inv.id)}
+                            className="h-4 w-4 rounded border-line-strong text-brand focus:ring-brand"
+                          />
+                          <span className="font-medium text-ink">{inv.name}</span>
+                          <span className="text-xs font-mono text-ink-muted">({inv.code})</span>
+                        </span>
+                        <span className="text-xs text-ink-secondary">
+                          Owner: {inv.ownerBusinessName}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="flex justify-end gap-3 pt-2 border-t border-line">
               <Button type="submit" isLoading={isSubmitting}>
                 Create Business Workspace
               </Button>
             </div>
           </form>
-        </Card>
+        </div>
       </div>
     </div>
   );

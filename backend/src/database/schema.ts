@@ -285,6 +285,23 @@ export const warehouses = pgTable(
   (t) => [unique('uq_warehouses_org_code').on(t.organizationId, t.code)],
 );
 
+export const businessInventories = pgTable(
+  'business_inventories',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    businessId: uuid('business_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    inventoryId: uuid('inventory_id')
+      .notNull()
+      .references(() => warehouses.id, { onDelete: 'cascade' }),
+    isDefault: boolean('is_default').notNull().default(false),
+    accessMode: varchar('access_mode', { length: 20 }).notNull().default('read_write'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('uq_business_inventories_pair').on(t.businessId, t.inventoryId)],
+);
+
 export const products = pgTable('products', {
   id: uuid('id').defaultRandom().primaryKey(),
   organizationId: uuid('organization_id')
@@ -387,6 +404,7 @@ export const stockMovements = pgTable('stock_movements', {
   organizationId: uuid('organization_id')
     .notNull()
     .references(() => organizations.id, { onDelete: 'cascade' }),
+  businessId: uuid('business_id').references(() => organizations.id, { onDelete: 'set null' }),
   productId: uuid('product_id')
     .notNull()
     .references(() => products.id),
@@ -1588,4 +1606,20 @@ export const paymentFollowupRules = pgTable('payment_followup_rules', {
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const documentShareTokens = pgTable('document_share_tokens', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  token: varchar('token', { length: 128 }).notNull().unique(),
+  organizationId: uuid('organization_id')
+    .notNull()
+    .references(() => organizations.id, { onDelete: 'cascade' }),
+  businessId: uuid('business_id')
+    .notNull()
+    .references(() => organizations.id, { onDelete: 'cascade' }),
+  documentType: varchar('document_type', { length: 30 }).notNull(),
+  documentId: uuid('document_id').notNull(),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

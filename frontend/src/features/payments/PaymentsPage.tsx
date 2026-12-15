@@ -8,6 +8,8 @@ import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { WhatsAppShareButton } from '../../components/WhatsAppShareButton';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -76,7 +78,7 @@ export function PaymentsPage() {
         idempotencyKey: `manual-pay-${Date.now()}`,
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['payments'] });
+      syncEntity(qc, 'payments', { businessId: activeOrg?.organizationId });
       showToast('success', 'Payment recorded');
       setModalOpen(false);
       setAmount('');
@@ -102,12 +104,33 @@ export function PaymentsPage() {
       header: 'Method',
       render: (p) => <span className="uppercase text-xs">{p.paymentMethod.replace('_', ' ')}</span>,
     },
-    { key: 'referenceNumber', header: 'Reference', render: (p) => p.referenceNumber || '—' },
+    { key: 'referenceNumber', header: 'Reference', render: (p) => p.referenceNumber || '-' },
     {
       key: 'amount',
       header: 'Amount',
       align: 'right',
       render: (p) => <span className="font-medium">{formatCurrency(p.amount, currency)}</span>,
+    },
+    {
+      key: 'share',
+      header: 'Share',
+      align: 'right',
+      render: (p) =>
+        p.partyType === 'customer' ? (
+          <div className="flex justify-end">
+            <WhatsAppShareButton
+              compact
+              variant="ghost"
+              documentType="PAYMENT_RECEIPT"
+              documentId={p.id}
+              documentNumber={p.paymentNumber}
+              customerName={p.customerName}
+              customerPhone={p.customerPhone}
+              totalAmount={p.amount}
+              currency={currency}
+            />
+          </div>
+        ) : null,
     },
   ];
 

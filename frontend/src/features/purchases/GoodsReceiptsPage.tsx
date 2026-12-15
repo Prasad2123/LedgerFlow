@@ -14,6 +14,7 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -190,10 +191,8 @@ export function GoodsReceiptsPage() {
           })),
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['goods-receipts'] });
-      qc.invalidateQueries({ queryKey: ['purchase-orders'] });
-      qc.invalidateQueries({ queryKey: ['purchases'] });
-      qc.invalidateQueries({ queryKey: ['products'] });
+      syncEntity(qc, 'purchases', { businessId: activeOrg?.organizationId });
+      syncEntity(qc, 'purchaseOrders', { businessId: activeOrg?.organizationId });
       setCreateOpen(false);
       setPurchaseOrderId('');
       setNotes('');
@@ -208,8 +207,8 @@ export function GoodsReceiptsPage() {
     mutationFn: (id: string) =>
       apiClient.post<{ id: string; purchaseNumber: string }>(`/goods-receipts/${id}/create-bill`, {}),
     onSuccess: (bill) => {
+      syncEntity(qc, 'purchases', { businessId: activeOrg?.organizationId });
       qc.invalidateQueries({ queryKey: ['goods-receipt', detailId] });
-      qc.invalidateQueries({ queryKey: ['purchases'] });
       showToast('success', `Purchase Bill ${bill.purchaseNumber} created`);
       navigate(`/purchases/${bill.id}`);
     },
@@ -319,7 +318,7 @@ export function GoodsReceiptsPage() {
               <option value="">Default Warehouse</option>
               {mergeCreated(warehousesQ.data, extraWarehouses).map((w) => (
                 <option key={w.id} value={w.id}>
-                  {w.name}
+                  {w.name}{w.isShared ? ' [Shared]' : ''}
                 </option>
               ))}
             </Select>
@@ -523,7 +522,7 @@ export function GoodsReceiptsPage() {
                       <td className="px-3 py-2 text-right font-mono">{it.receivedQuantity}</td>
                       <td className="px-3 py-2 text-right font-mono text-status-danger">{it.damagedQuantity}</td>
                       <td className="px-3 py-2 text-right">{formatCurrency(it.unitCost, currency)}</td>
-                      <td className="px-3 py-2 font-mono text-xs">{it.batchNumber || '—'}</td>
+                      <td className="px-3 py-2 font-mono text-xs">{it.batchNumber || '-'}</td>
                     </tr>
                   ))}
                 </tbody>

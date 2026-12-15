@@ -1,8 +1,10 @@
 import { and, asc, desc, eq, ilike, isNull, lte, or, sql } from 'drizzle-orm';
 import { Decimal } from 'decimal.js';
 import {
+  businessInventories,
   notifications,
   organizationSettings,
+  organizations,
   productBatches,
   productCategories,
   products,
@@ -15,7 +17,7 @@ import {
 } from '../../database/schema.js';
 import type { AppDb, DatabaseProvider } from '../../providers/interfaces.js';
 import { writeAuditLog } from '../../utils/audit.js';
-import { BadRequestError, ConflictError, NotFoundError } from '../../utils/errors.js';
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '../../utils/errors.js';
 import { dec, round2, round4, todayIsoDate } from '../../utils/money.js';
 import { buildPaginatedResult } from '../../utils/pagination.js';
 
@@ -53,6 +55,31 @@ export class InventoryService {
   constructor(private readonly dbProvider: DatabaseProvider) {}
 
   async getDefaultWarehouseId(tx: AppDb, organizationId: string): Promise<string> {
+    const linkedDefault = await tx
+      .select({ id: warehouses.id })
+      .from(businessInventories)
+      .innerJoin(warehouses, eq(warehouses.id, businessInventories.inventoryId))
+      .where(
+        and(
+          eq(businessInventories.businessId, organizationId),
+          eq(businessInventories.isDefault, true),
+          eq(warehouses.isActive, true),
+        ),
+      )
+      .limit(1);
+
+    if (linkedDefault.length > 0) return linkedDefault[0].id;
+
+    const anyLinked = await tx
+      .select({ id: warehouses.id })
+      .from(businessInventories)
+      .innerJoin(warehouses, eq(warehouses.id, businessInventories.inventoryId))
+      .where(and(eq(businessInventories.businessId, organizationId), eq(warehouses.isActive, true)))
+      .orderBy(asc(businessInventories.createdAt))
+      .limit(1);
+
+    if (anyLinked.length > 0) return anyLinked[0].id;
+
     const rows = await tx
       .select({ id: warehouses.id })
       .from(warehouses)
@@ -74,7 +101,62 @@ export class InventoryService {
       .limit(1);
 
     if (anyWh.length > 0) return anyWh[0].id;
-    throw new BadRequestError('No warehouse configured for organization');
+    throw new BadRequestError('No active inventory or warehouse linked to this business');
+  }
+
+  async assertWarehouseAccess(
+    tx: AppDb,
+    organizationId: string,
+    warehouseId: string,
+    requiredLevel: 'read' | 'sell' | 'write' = 'read',
+  ) {
+    const [linked] = await tx
+      .select({
+        warehouseId: warehouses.id,
+        ownerOrgId: warehouses.organizationId,
+        isActive: warehouses.isActive,
+        accessMode: businessInventories.accessMode,
+      })
+      .from(businessInventories)
+      .innerJoin(warehouses, eq(warehouses.id, businessInventories.inventoryId))
+      .where(
+        and(
+          eq(businessInventories.businessId, organizationId),
+          eq(businessInventories.inventoryId, warehouseId),
+        ),
+      )
+      .limit(1);
+
+    if (linked) {
+      if (!linked.isActive) {
+        throw new BadRequestError('Selected warehouse is inactive');
+      }
+      if (requiredLevel === 'sell' && linked.accessMode === 'read_only') {
+        throw new ForbiddenError('This inventory is linked as read-only for the active business');
+      }
+      if (requiredLevel === 'write' && linked.accessMode !== 'read_write') {
+        throw new ForbiddenError('This inventory does not allow stock additions or adjustments from this business');
+      }
+      return linked;
+    }
+
+    const [owned] = await tx
+      .select({
+        warehouseId: warehouses.id,
+        ownerOrgId: warehouses.organizationId,
+        isActive: warehouses.isActive,
+      })
+      .from(warehouses)
+      .where(and(eq(warehouses.id, warehouseId), eq(warehouses.organizationId, organizationId)))
+      .limit(1);
+
+    if (!owned) {
+      throw new ForbiddenError('Selected warehouse is not linked to the active business');
+    }
+    if (!owned.isActive) {
+      throw new BadRequestError('Selected warehouse is inactive');
+    }
+    return { ...owned, accessMode: 'read_write' as const };
   }
 
   /**
@@ -89,11 +171,35 @@ export class InventoryService {
     }
 
     const variantId = input.variantId ?? null;
+    const movementLevel = ['sales_dispatched', 'customer_return', 'sale_cancelled'].includes(
+      input.movementType,
+    )
+      ? 'sell'
+      : 'write';
+    await this.assertWarehouseAccess(tx, input.organizationId, input.warehouseId, movementLevel);
+
+    const [prod] = await tx
+      .select({
+        organizationId: products.organizationId,
+        name: products.name,
+        sku: products.sku,
+        purchasePrice: products.purchasePrice,
+        minStockLevel: products.minStockLevel,
+      })
+      .from(products)
+      .where(eq(products.id, input.productId))
+      .limit(1);
+
+    if (!prod) {
+      throw new NotFoundError('Product not found or not accessible in linked inventories');
+    }
+
+    const stockOwnerOrgId = prod.organizationId;
 
     await tx
       .insert(stockBalances)
       .values({
-        organizationId: input.organizationId,
+        organizationId: stockOwnerOrgId,
         productId: input.productId,
         variantId,
         warehouseId: input.warehouseId,
@@ -106,7 +212,7 @@ export class InventoryService {
       ? await tx.execute(sql`
           SELECT id, quantity, avg_cost
           FROM stock_balances
-          WHERE organization_id = ${input.organizationId}
+          WHERE organization_id = ${stockOwnerOrgId}
             AND product_id = ${input.productId}
             AND warehouse_id = ${input.warehouseId}
             AND variant_id = ${variantId}
@@ -115,7 +221,7 @@ export class InventoryService {
       : await tx.execute(sql`
           SELECT id, quantity, avg_cost
           FROM stock_balances
-          WHERE organization_id = ${input.organizationId}
+          WHERE organization_id = ${stockOwnerOrgId}
             AND product_id = ${input.productId}
             AND warehouse_id = ${input.warehouseId}
             AND variant_id IS NULL
@@ -139,17 +245,6 @@ export class InventoryService {
       })
       .from(organizationSettings)
       .where(eq(organizationSettings.organizationId, input.organizationId))
-      .limit(1);
-
-    const [prod] = await tx
-      .select({
-        name: products.name,
-        sku: products.sku,
-        purchasePrice: products.purchasePrice,
-        minStockLevel: products.minStockLevel,
-      })
-      .from(products)
-      .where(and(eq(products.id, input.productId), eq(products.organizationId, input.organizationId)))
       .limit(1);
 
     const previousBalance = dec(lockedRow.quantity);
@@ -187,7 +282,7 @@ export class InventoryService {
         SELECT id, batch_number, expiry_date, quantity_available
         FROM product_batches
         WHERE id = ${input.batchId}
-          AND organization_id = ${input.organizationId}
+          AND warehouse_id = ${input.warehouseId}
           AND product_id = ${input.productId}
         FOR UPDATE
       `);
@@ -250,6 +345,7 @@ export class InventoryService {
       .insert(stockMovements)
       .values({
         organizationId: input.organizationId,
+        businessId: input.organizationId,
         productId: input.productId,
         variantId,
         batchId: input.batchId ?? null,
@@ -312,19 +408,26 @@ export class InventoryService {
           avgCost: sql<string>`CASE WHEN COALESCE(SUM(${stockBalances.quantity}), 0) > 0 THEN SUM(${stockBalances.quantity} * ${stockBalances.avgCost}) / SUM(${stockBalances.quantity}) ELSE COALESCE(MAX(${stockBalances.avgCost}), 0) END`.as('weighted_avg_cost'),
         })
         .from(stockBalances)
-        .where(
-          query.warehouseId
-            ? and(
-                eq(stockBalances.organizationId, organizationId),
-                eq(stockBalances.warehouseId, query.warehouseId),
-              )
-            : eq(stockBalances.organizationId, organizationId),
+        .innerJoin(
+          businessInventories,
+          and(
+            eq(businessInventories.inventoryId, stockBalances.warehouseId),
+            eq(businessInventories.businessId, organizationId),
+          ),
         )
+        .where(query.warehouseId ? eq(stockBalances.warehouseId, query.warehouseId) : undefined)
         .groupBy(stockBalances.productId)
         .as('stock_agg');
 
       const conditions = [
-        eq(products.organizationId, organizationId),
+        or(
+          eq(products.organizationId, organizationId),
+          sql`EXISTS (
+            SELECT 1 FROM stock_balances sb
+            INNER JOIN business_inventories bi ON bi.inventory_id = sb.warehouse_id
+            WHERE sb.product_id = ${products.id} AND bi.business_id = ${organizationId}
+          )`,
+        )!,
         isNull(products.deletedAt),
         eq(products.status, 'active'),
       ];
@@ -395,7 +498,16 @@ export class InventoryService {
     },
   ) {
     return this.dbProvider.withTenant(organizationId, async (tx) => {
-      const conditions = [eq(stockMovements.organizationId, organizationId)];
+      const conditions = [
+        or(
+          eq(stockMovements.organizationId, organizationId),
+          sql`EXISTS (
+            SELECT 1 FROM business_inventories bi
+            WHERE bi.inventory_id = ${stockMovements.warehouseId}
+              AND bi.business_id = ${organizationId}
+          )`,
+        )!,
+      ];
       if (query.productId) {
         conditions.push(eq(stockMovements.productId, query.productId));
       }
@@ -421,6 +533,8 @@ export class InventoryService {
           batchId: stockMovements.batchId,
           warehouseId: stockMovements.warehouseId,
           warehouseName: warehouses.name,
+          businessId: sql<string>`COALESCE(${stockMovements.businessId}, ${stockMovements.organizationId})`,
+          businessName: organizations.name,
           productName: products.name,
           sku: products.sku,
           movementType: stockMovements.movementType,
@@ -438,6 +552,10 @@ export class InventoryService {
         .from(stockMovements)
         .innerJoin(products, eq(products.id, stockMovements.productId))
         .innerJoin(warehouses, eq(warehouses.id, stockMovements.warehouseId))
+        .leftJoin(
+          organizations,
+          eq(organizations.id, sql`COALESCE(${stockMovements.businessId}, ${stockMovements.organizationId})`),
+        )
         .innerJoin(users, eq(users.id, stockMovements.createdBy))
         .where(whereClause)
         .orderBy(desc(stockMovements.createdAt))
@@ -466,13 +584,7 @@ export class InventoryService {
       const [prod] = await tx
         .select()
         .from(products)
-        .where(
-          and(
-            eq(products.id, input.productId),
-            eq(products.organizationId, organizationId),
-            isNull(products.deletedAt),
-          ),
-        )
+        .where(and(eq(products.id, input.productId), isNull(products.deletedAt)))
         .limit(1);
 
       if (!prod) {

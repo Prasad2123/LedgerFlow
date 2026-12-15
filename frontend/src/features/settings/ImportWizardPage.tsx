@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, CheckCircle2, Download, FileSpreadsheet, Upload } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
 import { Badge } from '../../components/ui/Badge';
@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { Card, PageHeader } from '../../components/ui/Card';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
+import { syncEntity } from '../../lib/syncCache';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
 
@@ -39,6 +40,7 @@ const TEMPLATES: Record<EntityType, string> = {
 
 export function ImportWizardPage() {
   const { showToast } = useToast();
+  const qc = useQueryClient();
 
   const [entityType, setEntityType] = useState<EntityType>('products');
   const [csvText, setCsvText] = useState(TEMPLATES.products);
@@ -72,6 +74,15 @@ export function ImportWizardPage() {
       }),
     onSuccess: (data) => {
       setCommitResult(data);
+      const target =
+        data.entityType === 'customers'
+          ? 'customers'
+          : data.entityType === 'suppliers'
+            ? 'suppliers'
+            : data.entityType === 'opening_stock'
+              ? 'inventories'
+              : 'products';
+      syncEntity(qc, target);
       showToast('success', `Imported ${data.importedCount} rows successfully`);
     },
     onError: (err) => {

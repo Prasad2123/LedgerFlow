@@ -7,7 +7,7 @@ export function ForbiddenPage() {
   const navigate = useNavigate();
   return (
     <ErrorPageTemplate
-      code="403 — Access Denied"
+      code="403 | Access Denied"
       title="Permission Required"
       description="Your current role does not have permission to access this section. Contact your business administrator if you need access."
       icon={ShieldAlert}

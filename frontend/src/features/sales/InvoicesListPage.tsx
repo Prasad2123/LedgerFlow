@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/Button';
 import { PageHeader, StatusBadge } from '../../components/ui/Card';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Select } from '../../components/ui/Select';
+import { WhatsAppShareButton } from '../../components/WhatsAppShareButton';
 import { useAuth } from '../../providers/AuthProvider';
 import { apiClient } from '../../services/apiClient';
 import type { PaginatedData, SalesInvoice } from '../../types/api';
@@ -74,6 +75,27 @@ export function InvoicesListPage() {
       ),
     },
     { key: 'status', header: 'Status', render: (inv) => <StatusBadge status={inv.status} /> },
+    {
+      key: 'actions',
+      header: 'Share',
+      align: 'right',
+      render: (inv) => (
+        <div className="flex justify-end" onClick={(e) => e.stopPropagation()}>
+          <WhatsAppShareButton
+            compact
+            variant="ghost"
+            documentType="INVOICE"
+            documentId={inv.id}
+            documentNumber={inv.invoiceNumber}
+            customerName={inv.customerNameSnapshot}
+            customerPhone={inv.customerPhoneSnapshot}
+            totalAmount={inv.grandTotal}
+            balanceDue={inv.balanceDue}
+            currency={currency}
+          />
+        </div>
+      ),
+    },
   ];
 
   return (

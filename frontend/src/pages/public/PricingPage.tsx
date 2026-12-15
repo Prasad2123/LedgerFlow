@@ -14,7 +14,7 @@ const INCLUDED_CAPABILITIES = [
 
 export function PricingPage() {
   usePageSeo({
-    title: 'Pricing — LedgerFlow',
+    title: 'Pricing | LedgerFlow',
     description:
       'Self-service workspace registration and custom team pricing options for multi-warehouse businesses and partners.',
     canonicalPath: '/pricing',
@@ -23,11 +23,14 @@ export function PricingPage() {
   return (
     <div className="bg-surface-bg">
       <section className="bg-surface border-b border-line py-14">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <p className="border-l-2 border-brand pl-3 text-xs font-mono uppercase tracking-[0.14em] text-ink-secondary mb-3">
+            Plans &amp; Rollout
+          </p>
           <h1 className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight">
             Transparent Business Pricing
           </h1>
-          <p className="mt-3 text-base text-ink-secondary max-w-2xl mx-auto leading-relaxed">
+          <p className="mt-3 text-base text-ink-secondary max-w-2xl leading-relaxed">
             Create your LedgerFlow account to get started right away. For custom team licensing,
             multi-branch deployments, or distributor volume plans, reach out to our team directly.
           </p>
@@ -35,12 +38,12 @@ export function PricingPage() {
       </section>
 
       <section className="py-12 pb-16">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-surface border border-line rounded-xl p-7 shadow-card flex flex-col justify-between space-y-6">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 border border-line bg-line gap-px">
+          <div className="bg-surface p-7 flex flex-col justify-between space-y-6">
             <div className="space-y-3">
-              <span className="inline-block px-2.5 py-1 rounded text-xs font-semibold bg-brand-light text-brand">
-                Self-Service Workspace
-              </span>
+              <p className="border-l-2 border-brand pl-2.5 text-xs font-mono uppercase tracking-[0.12em] text-brand">
+                01 / Self-Service Workspace
+              </p>
               <h2 className="text-2xl font-semibold text-ink">Start Free Trial</h2>
               <p className="text-sm text-ink-secondary">
                 Register your account, configure your business profile, and explore core inventory and GST
@@ -63,11 +66,11 @@ export function PricingPage() {
             </Link>
           </div>
 
-          <div className="bg-surface border border-line-strong rounded-xl p-7 shadow-card flex flex-col justify-between space-y-6">
+          <div className="bg-surface p-7 flex flex-col justify-between space-y-6">
             <div className="space-y-3">
-              <span className="inline-block px-2.5 py-1 rounded text-xs font-semibold bg-surface-subtle text-ink-secondary">
-                Tailored Deployment
-              </span>
+              <p className="border-l-2 border-line-strong pl-2.5 text-xs font-mono uppercase tracking-[0.12em] text-ink-secondary">
+                02 / Tailored Deployment
+              </p>
               <h2 className="text-2xl font-semibold text-ink">Contact Us for Pricing</h2>
               <p className="text-sm text-ink-secondary">
                 Need multi-location rollout assistance, dedicated onboarding for accounting teams, or

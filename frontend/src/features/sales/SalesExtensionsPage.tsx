@@ -390,8 +390,8 @@ export function SalesExtensionsPage({ section }: { section: SalesExtensionSectio
                     <td className="px-4 py-3 font-medium">{j.jobNumber}</td>
                     <td className="px-4 py-3 uppercase text-xs">{j.direction}</td>
                     <td className="px-4 py-3">{j.partyNameSnapshot}</td>
-                    <td className="px-4 py-3">{j.challanRef || j.processType || '—'}</td>
-                    <td className="px-4 py-3">{j.expectedReturnDate ? formatDate(j.expectedReturnDate) : '—'}</td>
+                    <td className="px-4 py-3">{j.challanRef || j.processType || '-'}</td>
+                    <td className="px-4 py-3">{j.expectedReturnDate ? formatDate(j.expectedReturnDate) : '-'}</td>
                     <td className="px-4 py-3 font-medium">{formatCurrency(j.totalValue, currency)}</td>
                     <td className="px-4 py-3"><StatusBadge status={j.status} /></td>
                     <td className="px-4 py-3 text-right space-x-1.5">

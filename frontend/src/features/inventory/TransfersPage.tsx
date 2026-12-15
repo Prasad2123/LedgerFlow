@@ -10,6 +10,7 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -47,7 +48,7 @@ interface TransferDetail extends TransferRow {
 }
 
 export function TransfersPage() {
-  const { hasPermission } = useAuth();
+  const { activeOrg, hasPermission } = useAuth();
   const { showToast } = useToast();
   const qc = useQueryClient();
   const canManage = hasPermission('transfers:manage');
@@ -110,9 +111,7 @@ export function TransfersPage() {
           .map((l) => ({ productId: l.productId, quantity: Number(l.quantity) })),
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['transfers'] });
-      qc.invalidateQueries({ queryKey: ['products'] });
-      qc.invalidateQueries({ queryKey: ['inventory'] });
+      syncEntity(qc, 'transfers', { businessId: activeOrg?.organizationId });
       setCreateOpen(false);
       setNotes('');
       setLines([{ productId: '', quantity: '1' }]);
@@ -127,10 +126,8 @@ export function TransfersPage() {
     mutationFn: ({ id, action }: { id: string; action: 'dispatch' | 'receive' | 'cancel' }) =>
       apiClient.post(`/transfers/${id}/${action}`),
     onSuccess: (_, vars) => {
-      qc.invalidateQueries({ queryKey: ['transfers'] });
+      syncEntity(qc, 'transfers', { businessId: activeOrg?.organizationId });
       qc.invalidateQueries({ queryKey: ['transfer', vars.id] });
-      qc.invalidateQueries({ queryKey: ['products'] });
-      qc.invalidateQueries({ queryKey: ['warehouses'] });
       showToast('success', `Transfer ${vars.action}ed`);
     },
     onError: (err) => {
@@ -345,7 +342,7 @@ export function TransfersPage() {
                     <option value="">Select product...</option>
                     {mergeCreated(products, extraProducts).map((prod) => (
                       <option key={prod.id} value={prod.id}>
-                        {prod.name} ({prod.sku}) — Total Stock: {prod.currentStock}
+                        {prod.name} ({prod.sku}) | Stock: {prod.currentStock}
                       </option>
                     ))}
                   </Select>

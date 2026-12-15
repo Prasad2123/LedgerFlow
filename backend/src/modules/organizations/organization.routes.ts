@@ -1,12 +1,14 @@
 import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
+import { ORG_ID_COOKIE } from '../../middleware/authenticate.js';
 import { requirePermission } from '../../middleware/requirePermission.js';
 import { validateBody } from '../../middleware/validate.js';
 import type { AuthProvider, DatabaseProvider, FileStorageProvider } from '../../providers/interfaces.js';
+import { getCookieBaseOptions } from '../../utils/cookies.js';
 import { validateAndSanitizeImage } from '../../utils/imageValidation.js';
 import { ALL_PERMISSIONS, type PermissionCode } from './constants.js';
-import { GSTIN_REGEX, OrganizationService } from './organization.service.js';
+import { GSTIN_REGEX, onboardingSchema, OrganizationService } from './organization.service.js';
 
 const updateOrgSchema = z
   .object({
@@ -127,6 +129,32 @@ export function createOrganizationRouter(
 ): Router {
   const router = Router();
   const service = new OrganizationService(dbProvider, authProvider);
+
+  router.get('/businesses', async (req: Request, res: Response, next) => {
+    try {
+      const businesses = await service.getUserMemberships(req.auth!.userId);
+      res.json({ success: true, data: businesses });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/businesses',
+    validateBody(onboardingSchema),
+    async (req: Request, res: Response, next) => {
+      try {
+        const org = await service.createOrganizationFromOnboarding(req.auth!.userId, req.body);
+        res.cookie(ORG_ID_COOKIE, org.id, {
+          ...getCookieBaseOptions(),
+          maxAge: 1000 * 60 * 60 * 24 * 30,
+        });
+        res.status(201).json({ success: true, data: { organization: org } });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
 
   router.get('/current', async (req: Request, res: Response, next) => {
     try {

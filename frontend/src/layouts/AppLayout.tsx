@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRealtimeSync } from '../hooks/useRealtimeSync';
 import {
   ArrowLeftRight,
   Banknote,
@@ -236,7 +237,10 @@ export function AppLayout() {
   const { data, activeOrg, hasPermission, switchOrganization, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const { showToast } = useToast();
+  const qc = useQueryClient();
   const navigate = useNavigate();
+
+  useRealtimeSync(activeOrg?.organizationId, Boolean(activeOrg?.organizationId));
 
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -319,10 +323,11 @@ export function AppLayout() {
   const handleOrgSwitch = async (orgId: string) => {
     try {
       await switchOrganization(orgId);
-      showToast('success', 'Workspace switched');
+      await qc.invalidateQueries();
+      showToast('success', 'Business workspace switched');
       navigate('/dashboard');
     } catch {
-      showToast('error', 'Unable to switch organization');
+      showToast('error', 'Unable to switch business');
     }
   };
 
@@ -509,14 +514,20 @@ export function AppLayout() {
             </button>
 
             {data && data.memberships.length > 0 && (
-              <div className="w-[165px] sm:w-[215px]">
+              <div className="w-[180px] sm:w-[235px]">
                 <Select
                   id="org-switcher"
                   size="sm"
-                  searchable={false}
+                  searchable={data.memberships.length > 4}
                   aria-label="Active Business"
                   value={data.activeOrganizationId ?? ''}
                   onChange={(e) => handleOrgSwitch(e.target.value)}
+                  addNewLabel="Add New Business"
+                  onAddNew={
+                    activeOrg?.isOwner
+                      ? () => navigate('/onboarding?mode=new')
+                      : undefined
+                  }
                 >
                   {data.memberships.map((m) => (
                     <option key={m.organizationId} value={m.organizationId}>
@@ -599,7 +610,7 @@ export function AppLayout() {
                                 className="w-full text-left px-2 py-1.5 rounded hover:bg-surface-subtle flex justify-between"
                               >
                                 <span className="font-medium text-ink truncate">
-                                  {i.invoice_number} — {i.customer_name_snapshot}
+                                  {i.invoice_number} | {i.customer_name_snapshot}
                                 </span>
                                 <span className="text-ink-secondary">
                                   {formatCurrency(i.grand_total)}

@@ -22,6 +22,8 @@ import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { WhatsAppShareButton } from '../../components/WhatsAppShareButton';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -274,8 +276,7 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
       });
     },
     onSuccess: (res) => {
-      qc.invalidateQueries({ queryKey: ['sales-docs'] });
-      qc.invalidateQueries({ queryKey: ['dashboard'] });
+      syncEntity(qc, 'invoices', { businessId: activeOrg?.organizationId });
       showToast('success', `${res.invoice.invoiceNumber} created`);
       setLines([]);
       if (mode !== 'pos_bill') {
@@ -292,7 +293,7 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
   const convertMutation = useMutation({
     mutationFn: (id: string) => apiClient.post<{ invoice: SalesInvoice }>(`/sales/invoices/${id}/convert`, {}),
     onSuccess: (res) => {
-      qc.invalidateQueries({ queryKey: ['sales-docs'] });
+      syncEntity(qc, 'invoices', { businessId: activeOrg?.organizationId });
       showToast('success', `Converted to ${res.invoice.invoiceNumber}`);
       navigate(`/sales/invoices/${res.invoice.id}`);
     },
@@ -305,7 +306,7 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
     mutationFn: (id: string) =>
       apiClient.post('/trash/delete', { entityType: 'sales_invoice', entityId: id }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['sales-docs'] });
+      syncEntity(qc, 'invoices', { businessId: activeOrg?.organizationId });
       showToast('success', 'Moved to Trash & Recovery');
     },
     onError: (err) => {
@@ -353,6 +354,27 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
             <Printer className="h-3.5 w-3.5" />
             View / Print
           </Link>
+          <WhatsAppShareButton
+            compact
+            variant="ghost"
+            documentType="INVOICE"
+            documentId={d.id}
+            documentNumber={d.invoiceNumber}
+            documentLabel={
+              mode === 'proforma'
+                ? 'Proforma Bill'
+                : mode === 'pos_bill'
+                  ? 'POS Receipt'
+                  : mode === 'dispatch_challan'
+                    ? 'Dispatch Challan'
+                    : 'Invoice'
+            }
+            customerName={d.customerNameSnapshot}
+            customerPhone={d.customerPhoneSnapshot}
+            totalAmount={d.grandTotal}
+            balanceDue={d.balanceDue}
+            currency={d.currencyCode || orgCurrency}
+          />
           {(mode === 'proforma' || mode === 'dispatch_challan' || mode === 'export') &&
             d.status !== 'converted' &&
             d.docType !== 'export_tax' && (
@@ -431,7 +453,9 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
               >
                 <option value="">Default Store / Warehouse</option>
                 {warehousesList.map((w) => (
-                  <option key={w.id} value={w.id}>{w.name}</option>
+                  <option key={w.id} value={w.id}>
+                    {w.name}{w.isShared ? ' [Shared]' : ''}
+                  </option>
                 ))}
               </Select>
               {canAddProduct && (
@@ -701,7 +725,9 @@ export function SalesDocPage({ mode }: { mode: SalesDocMode }) {
               >
                 <option value="">Default Warehouse</option>
                 {warehousesList.map((w) => (
-                  <option key={w.id} value={w.id}>{w.name}</option>
+                  <option key={w.id} value={w.id}>
+                    {w.name}{w.isShared ? ' [Shared]' : ''}
+                  </option>
                 ))}
               </Select>
             </div>

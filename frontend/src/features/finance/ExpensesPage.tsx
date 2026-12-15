@@ -8,6 +8,7 @@ import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -98,9 +99,7 @@ export function ExpensesPage() {
         referenceNumber: form.referenceNumber || undefined,
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['expenses'] });
-      qc.invalidateQueries({ queryKey: ['expenses-summary'] });
-      qc.invalidateQueries({ queryKey: ['approvals'] });
+      syncEntity(qc, 'expenses', { businessId: activeOrg?.organizationId });
       setCreateOpen(false);
       setForm((p) => ({ ...p, vendorName: '', title: '', amount: '', referenceNumber: '', submitForApproval: false }));
       showToast('success', 'Expense recorded');
@@ -114,8 +113,7 @@ export function ExpensesPage() {
     mutationFn: ({ id, action }: { id: string; action: 'approve' | 'pay' | 'cancel' }) =>
       apiClient.post(`/expenses/${id}/${action}`, {}),
     onSuccess: (_, vars) => {
-      qc.invalidateQueries({ queryKey: ['expenses'] });
-      qc.invalidateQueries({ queryKey: ['expenses-summary'] });
+      syncEntity(qc, 'expenses', { businessId: activeOrg?.organizationId });
       showToast('success', `Expense ${vars.action}d`);
     },
     onError: (err) => {
@@ -203,7 +201,7 @@ export function ExpensesPage() {
           />
           <StatCard
             label="Top Spend Category"
-            value={summaryQ.data.byCategory[0]?.categoryName ?? '—'}
+            value={summaryQ.data.byCategory[0]?.categoryName ?? '-'}
             subtext={
               summaryQ.data.byCategory[0]
                 ? formatCurrency(summaryQ.data.byCategory[0].totalAmount, currency)

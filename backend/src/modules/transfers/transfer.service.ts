@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import {
+  businessInventories,
   products,
   productVariants,
   stockBalances,
@@ -46,10 +47,17 @@ export class TransferService {
       delta: number;
     },
   ) {
+    const [prod] = await tx
+      .select({ organizationId: products.organizationId })
+      .from(products)
+      .where(eq(products.id, input.productId))
+      .limit(1);
+    const stockOwnerOrgId = prod?.organizationId ?? input.organizationId;
+
     await tx
       .insert(stockBalances)
       .values({
-        organizationId: input.organizationId,
+        organizationId: stockOwnerOrgId,
         productId: input.productId,
         variantId: input.variantId,
         warehouseId: input.warehouseId,
@@ -63,7 +71,7 @@ export class TransferService {
       ? await tx.execute(sql`
           SELECT id, in_transit_quantity
           FROM stock_balances
-          WHERE organization_id = ${input.organizationId}
+          WHERE organization_id = ${stockOwnerOrgId}
             AND product_id = ${input.productId}
             AND warehouse_id = ${input.warehouseId}
             AND variant_id = ${input.variantId}
@@ -72,7 +80,7 @@ export class TransferService {
       : await tx.execute(sql`
           SELECT id, in_transit_quantity
           FROM stock_balances
-          WHERE organization_id = ${input.organizationId}
+          WHERE organization_id = ${stockOwnerOrgId}
             AND product_id = ${input.productId}
             AND warehouse_id = ${input.warehouseId}
             AND variant_id IS NULL
@@ -202,30 +210,30 @@ export class TransferService {
 
     return this.dbProvider.withTenant(organizationId, async (tx) => {
       const whRows = await tx
-        .select()
+        .select({ id: warehouses.id })
         .from(warehouses)
+        .innerJoin(
+          businessInventories,
+          and(
+            eq(businessInventories.inventoryId, warehouses.id),
+            eq(businessInventories.businessId, organizationId),
+          ),
+        )
         .where(
           and(
-            eq(warehouses.organizationId, organizationId),
             eq(warehouses.isActive, true),
             inArray(warehouses.id, [input.fromWarehouseId, input.toWarehouseId]),
           ),
         );
       if (whRows.length < 2) {
-        throw new BadRequestError('Both source and destination warehouses must be active');
+        throw new BadRequestError('Both source and destination warehouses must be active and linked to this business');
       }
 
       const productIds = [...new Set(input.items.map((i) => i.productId))];
       const prodRows = await tx
         .select()
         .from(products)
-        .where(
-          and(
-            eq(products.organizationId, organizationId),
-            inArray(products.id, productIds),
-            isNull(products.deletedAt),
-          ),
-        );
+        .where(and(inArray(products.id, productIds), isNull(products.deletedAt)));
       const prodMap = new Map(prodRows.map((p) => [p.id, p]));
       for (const item of input.items) {
         if (!prodMap.has(item.productId)) {
@@ -385,7 +393,6 @@ export class TransferService {
           .from(stockBalances)
           .where(
             and(
-              eq(stockBalances.organizationId, organizationId),
               eq(stockBalances.warehouseId, transfer.sourceWarehouseId),
               eq(stockBalances.productId, item.productId),
             ),

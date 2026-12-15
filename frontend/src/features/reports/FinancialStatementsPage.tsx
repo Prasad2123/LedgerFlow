@@ -111,8 +111,8 @@ export function FinancialStatementsPage() {
                   <td className="px-4 py-2.5 font-mono text-xs">{r.code}</td>
                   <td className="px-4 py-2.5 font-medium">{r.name}</td>
                   <td className="px-4 py-2.5 uppercase text-xs text-ink-secondary">{r.group}</td>
-                  <td className="px-4 py-2.5 text-right">{Number(r.debit) > 0 ? formatCurrency(r.debit, currency) : '—'}</td>
-                  <td className="px-4 py-2.5 text-right">{Number(r.credit) > 0 ? formatCurrency(r.credit, currency) : '—'}</td>
+                  <td className="px-4 py-2.5 text-right">{Number(r.debit) > 0 ? formatCurrency(r.debit, currency) : '-'}</td>
+                  <td className="px-4 py-2.5 text-right">{Number(r.credit) > 0 ? formatCurrency(r.credit, currency) : '-'}</td>
                 </tr>
               ))}
               <tr className="bg-surface-subtle font-bold">

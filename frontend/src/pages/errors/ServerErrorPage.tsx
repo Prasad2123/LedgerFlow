@@ -7,7 +7,7 @@ export function ServerErrorPage() {
   const navigate = useNavigate();
   return (
     <ErrorPageTemplate
-      code="500 — Internal Server Error"
+      code="500 | Internal Server Error"
       title="Unexpected Server Error"
       description="Our servers encountered an unexpected issue while processing your request. Please try again in a moment."
       icon={ServerCrash}

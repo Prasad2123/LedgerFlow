@@ -9,6 +9,7 @@ import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -123,6 +124,7 @@ export function ProductDetailPage() {
         remarks: adjRemarks,
       }),
     onSuccess: () => {
+      syncEntity(qc, 'inventories', { businessId: activeOrg?.organizationId });
       qc.invalidateQueries({ queryKey: ['product', id] });
       qc.invalidateQueries({ queryKey: ['product-movements', id] });
       showToast('success', 'Stock adjusted');
@@ -137,6 +139,7 @@ export function ProductDetailPage() {
   const generateBarcodeMutation = useMutation({
     mutationFn: () => apiClient.post(`/products/${id}/generate-barcode`, {}),
     onSuccess: () => {
+      syncEntity(qc, 'products', { businessId: activeOrg?.organizationId });
       qc.invalidateQueries({ queryKey: ['product', id] });
       showToast('success', 'EAN-13 barcode generated');
     },
@@ -156,6 +159,7 @@ export function ProductDetailPage() {
         openingStock: Number(varStock || 0),
       }),
     onSuccess: () => {
+      syncEntity(qc, 'products', { businessId: activeOrg?.organizationId });
       qc.invalidateQueries({ queryKey: ['product', id] });
       qc.invalidateQueries({ queryKey: ['product-variants', id] });
       showToast('success', 'Product variant added');
@@ -195,8 +199,8 @@ export function ProductDetailPage() {
     },
     { key: 'previousBalance', header: 'Prev', align: 'right', render: (m) => formatNumber(m.previousBalance) },
     { key: 'newBalance', header: 'New Balance', align: 'right', render: (m) => formatNumber(m.newBalance) },
-    { key: 'referenceNumber', header: 'Reference', render: (m) => m.referenceNumber || '—' },
-    { key: 'remarks', header: 'Remarks', render: (m) => m.remarks || '—' },
+    { key: 'referenceNumber', header: 'Reference', render: (m) => m.referenceNumber || '-' },
+    { key: 'remarks', header: 'Remarks', render: (m) => m.remarks || '-' },
   ];
 
   return (
@@ -330,7 +334,7 @@ export function ProductDetailPage() {
                         </td>
                         {(hasPermission('purchases:manage') || hasPermission('reports:view')) && (
                           <td className="py-2 pl-3 text-right text-ink">
-                            {ws.avgCost !== null ? formatCurrency(ws.avgCost, currency) : '—'}
+                            {ws.avgCost !== null ? formatCurrency(ws.avgCost, currency) : '-'}
                           </td>
                         )}
                       </tr>
@@ -387,7 +391,7 @@ export function ProductDetailPage() {
                     <tr key={v.id}>
                       <td className="py-2 pr-3 font-medium text-ink">{v.variantName}</td>
                       <td className="py-2 px-3 text-ink-secondary">{v.sku}</td>
-                      <td className="py-2 px-3 text-ink-secondary">{v.barcode || '—'}</td>
+                      <td className="py-2 px-3 text-ink-secondary">{v.barcode || '-'}</td>
                       <td className="py-2 px-3 text-right">
                         {formatCurrency(v.purchasePrice, currency)}
                       </td>
@@ -434,7 +438,7 @@ export function ProductDetailPage() {
                             {formatDate(b.expiryDate)} {b.isExpired ? '(Expired)' : ''}
                           </span>
                         ) : (
-                          '—'
+                          '-'
                         )}
                       </td>
                       <td className="py-2 px-3 text-right font-semibold">

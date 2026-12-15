@@ -10,6 +10,8 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
+import { WhatsAppShareButton } from '../../components/WhatsAppShareButton';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -23,6 +25,7 @@ interface SalesReturnRow {
   salesInvoiceId: string;
   invoiceNumber: string;
   customerName: string;
+  customerPhone?: string | null;
   reason: string;
   totalAmount: string;
   status: string;
@@ -37,6 +40,8 @@ interface CreditNoteRow {
   remainingAmount: string;
   status: string;
   customerId: string | null;
+  customerName?: string | null;
+  customerPhone?: string | null;
   returnNumber: string | null;
 }
 
@@ -142,9 +147,7 @@ export function SalesReturnsPage() {
           })),
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['sales-returns'] });
-      qc.invalidateQueries({ queryKey: ['credit-notes'] });
-      qc.invalidateQueries({ queryKey: ['products'] });
+      syncEntity(qc, 'salesReturns', { businessId: activeOrg?.organizationId });
       setCreateOpen(false);
       setReason('');
       showToast('success', 'Sales return recorded & credit note issued');
@@ -161,8 +164,7 @@ export function SalesReturnsPage() {
         amount: Number(applyAmount),
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['credit-notes'] });
-      qc.invalidateQueries({ queryKey: ['invoices'] });
+      syncEntity(qc, 'creditNotes', { businessId: activeOrg?.organizationId });
       setApplyModalCn(null);
       showToast('success', 'Credit note applied to invoice');
     },
@@ -189,12 +191,32 @@ export function SalesReturnsPage() {
     { key: 'reason', header: 'Reason', render: (r) => <span className="text-xs text-ink-secondary">{r.reason}</span> },
     { key: 'totalAmount', header: 'Credit Value', align: 'right', render: (r) => <span className="font-semibold">{formatCurrency(r.totalAmount, currency)}</span> },
     { key: 'status', header: 'Status', render: (r) => <StatusBadge status={r.status} /> },
+    {
+      key: 'actions',
+      header: 'Share',
+      align: 'right',
+      render: (r) => (
+        <div className="flex justify-end">
+          <WhatsAppShareButton
+            compact
+            variant="ghost"
+            documentType="SALES_RETURN"
+            documentId={r.id}
+            documentNumber={r.returnNumber}
+            customerName={r.customerName}
+            customerPhone={r.customerPhone}
+            totalAmount={r.totalAmount}
+            currency={currency}
+          />
+        </div>
+      ),
+    },
   ];
 
   const creditCols: ColumnDef<CreditNoteRow>[] = [
     { key: 'creditNoteNumber', header: 'Credit Note #', render: (c) => <span className="font-mono font-medium">{c.creditNoteNumber}</span> },
     { key: 'issueDate', header: 'Issued', render: (c) => formatDate(c.issueDate) },
-    { key: 'returnNumber', header: 'Return Ref', render: (c) => <span className="font-mono text-xs">{c.returnNumber || '—'}</span> },
+    { key: 'returnNumber', header: 'Return Ref', render: (c) => <span className="font-mono text-xs">{c.returnNumber || '-'}</span> },
     { key: 'totalAmount', header: 'Total Credit', align: 'right', render: (c) => formatCurrency(c.totalAmount, currency) },
     { key: 'remainingAmount', header: 'Open Balance', align: 'right', render: (c) => <span className="font-semibold">{formatCurrency(c.remainingAmount, currency)}</span> },
     { key: 'status', header: 'Status', render: (c) => <StatusBadge status={c.status} /> },
@@ -202,21 +224,35 @@ export function SalesReturnsPage() {
       key: 'actions',
       header: 'Actions',
       align: 'right',
-      render: (c) =>
-        canReturn && Number(c.remainingAmount) > 0 ? (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => {
-              setApplyModalCn(c);
-              setApplyTargetInvoiceId('');
-              setApplyAmount(c.remainingAmount);
-            }}
-          >
-            <ArrowRight className="w-3.5 h-3.5 mr-1" />
-            Apply to Invoice
-          </Button>
-        ) : null,
+      render: (c) => (
+        <div className="flex justify-end gap-1.5">
+          <WhatsAppShareButton
+            compact
+            variant="ghost"
+            documentType="CREDIT_NOTE"
+            documentId={c.id}
+            documentNumber={c.creditNoteNumber}
+            customerName={c.customerName}
+            customerPhone={c.customerPhone}
+            totalAmount={c.totalAmount}
+            currency={currency}
+          />
+          {canReturn && Number(c.remainingAmount) > 0 && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setApplyModalCn(c);
+                setApplyTargetInvoiceId('');
+                setApplyAmount(c.remainingAmount);
+              }}
+            >
+              <ArrowRight className="w-3.5 h-3.5 mr-1" />
+              Apply to Invoice
+            </Button>
+          )}
+        </div>
+      ),
     },
   ];
 
@@ -304,7 +340,7 @@ export function SalesReturnsPage() {
             <option value="">Select finalized invoice...</option>
             {finalizedInvoices.map((inv) => (
               <option key={inv.id} value={inv.id}>
-                {inv.invoiceNumber} — {inv.customerNameSnapshot}
+                {inv.invoiceNumber} | {inv.customerNameSnapshot}
               </option>
             ))}
           </Select>
@@ -421,7 +457,7 @@ export function SalesReturnsPage() {
             <option value="">Select unpaid invoice...</option>
             {unpaidInvoices.map((inv) => (
               <option key={inv.id} value={inv.id}>
-                {inv.invoiceNumber} — Due: {formatCurrency(inv.balanceDue, currency)}
+                {inv.invoiceNumber} | Due: {formatCurrency(inv.balanceDue, currency)}
               </option>
             ))}
           </Select>

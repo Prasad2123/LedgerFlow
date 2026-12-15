@@ -204,7 +204,7 @@ export function GstCompliancePage() {
                 {(portalQ.data?.portalRecords ?? []).map((r) => (
                   <tr key={r.id}>
                     <td className="px-4 py-3 font-mono text-xs">{r.supplierGstin}</td>
-                    <td className="px-4 py-3">{r.supplierName || '—'}</td>
+                    <td className="px-4 py-3">{r.supplierName || '-'}</td>
                     <td className="px-4 py-3 font-medium">{r.invoiceNumber}</td>
                     <td className="px-4 py-3">{formatDate(r.invoiceDate)}</td>
                     <td className="px-4 py-3 text-right">{formatCurrency(r.taxableAmount, currency)}</td>

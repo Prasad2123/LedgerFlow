@@ -150,7 +150,7 @@ export function SuperAdminProfitTab() {
         />
         <StatCard
           label="Top Performing Business"
-          value={topPerformer ? topPerformer.organizationName : '—'}
+          value={topPerformer ? topPerformer.organizationName : '-'}
           subtext={
             topPerformer
               ? `${formatCurrency(topPerformer.netProfit, 'INR')} (${topPerformer.profitSharePct}% share)`

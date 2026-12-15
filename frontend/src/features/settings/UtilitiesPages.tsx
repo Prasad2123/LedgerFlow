@@ -651,7 +651,7 @@ export function PaymentFollowupsPage() {
                   <tr key={inv.id}>
                     <td className="px-4 py-2.5 font-medium">{inv.invoice_number}</td>
                     <td className="px-4 py-2.5">{inv.customer_name}</td>
-                    <td className="px-4 py-2.5">{inv.due_date ? formatDate(inv.due_date) : '—'}</td>
+                    <td className="px-4 py-2.5">{inv.due_date ? formatDate(inv.due_date) : '-'}</td>
                     <td className="px-4 py-2.5 text-right font-semibold">{formatCurrency(inv.balance_due, currency)}</td>
                     <td className="px-4 py-2.5 text-right space-x-2">
                       {phone && (

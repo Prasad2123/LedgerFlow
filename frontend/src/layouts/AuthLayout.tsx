@@ -32,7 +32,7 @@ export function AuthLayout({
           type="button"
           onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
           aria-label={resolvedTheme === 'dark' ? 'Switch to Light theme' : 'Switch to Dark theme'}
-          className="h-9 px-3 rounded-md border border-line bg-surface text-xs font-medium text-ink-secondary hover:text-ink hover:bg-surface-subtle inline-flex items-center gap-1.5 shadow-card transition-colors"
+          className="h-9 px-3 rounded-md border border-line bg-surface text-xs font-medium text-ink-secondary hover:text-ink hover:bg-surface-subtle inline-flex items-center gap-1.5 transition-colors"
         >
           {resolvedTheme === 'dark' ? (
             <>

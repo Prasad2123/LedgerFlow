@@ -96,7 +96,7 @@ const INDUSTRY_LIST = [
 
 export function IndustriesPage() {
   usePageSeo({
-    title: 'Industries — LedgerFlow',
+    title: 'Industries | LedgerFlow',
     description:
       'See how Retail Stores, Wholesalers, Distributors, Manufacturers, Hardware, Electronics, Garments, and General Traders use LedgerFlow.',
     canonicalPath: '/industries',
@@ -106,6 +106,9 @@ export function IndustriesPage() {
     <div className="bg-surface-bg">
       <section className="bg-surface border-b border-line py-14">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <p className="border-l-2 border-brand pl-3 text-xs font-mono uppercase tracking-[0.14em] text-ink-secondary mb-3">
+            Industries
+          </p>
           <h1 className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight">
             Built for Inventory-Driven Businesses
           </h1>
@@ -117,36 +120,35 @@ export function IndustriesPage() {
       </section>
 
       <section className="py-12">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 gap-6">
-          {INDUSTRY_LIST.map((ind) => {
-            const Icon = ind.icon;
-            return (
-              <div
-                key={ind.id}
-                id={ind.id}
-                className="scroll-mt-24 bg-surface border border-line rounded-xl p-6 shadow-card space-y-3"
-              >
-                <div className="w-10 h-10 rounded-lg bg-brand-light text-brand flex items-center justify-center">
-                  <Icon className="h-5 w-5" strokeWidth={1.75} />
-                </div>
-                <h2 className="text-lg font-semibold text-ink">{ind.name}</h2>
-                <p className="text-sm text-ink-secondary leading-relaxed">{ind.description}</p>
-              </div>
-            );
-          })}
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-2 border border-line bg-line gap-px">
+          {INDUSTRY_LIST.map((ind, idx) => (
+            <div
+              key={ind.id}
+              id={ind.id}
+              className="scroll-mt-24 bg-surface p-6 space-y-2.5"
+            >
+              <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-ink-muted">
+                0{idx + 1} / Vertical
+              </p>
+              <h2 className="text-lg font-semibold text-ink">{ind.name}</h2>
+              <p className="text-sm text-ink-secondary leading-relaxed">{ind.description}</p>
+            </div>
+          ))}
         </div>
       </section>
 
       <section className="pb-16">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="bg-surface border border-line rounded-xl p-8 shadow-card">
-            <h2 className="text-xl font-semibold text-ink">
-              Configure LedgerFlow for your store or warehouse
-            </h2>
-            <p className="text-sm text-ink-secondary mt-2 mb-5">
-              Start a free workspace or talk with us about onboarding multiple locations.
-            </p>
-            <div className="flex flex-wrap justify-center gap-3">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="bg-surface border border-line rounded-md p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-semibold text-ink">
+                Configure LedgerFlow for your store or warehouse
+              </h2>
+              <p className="text-sm text-ink-secondary mt-1">
+                Start a free workspace or talk with us about onboarding multiple locations.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 shrink-0">
               <Link
                 to="/register"
                 className="px-6 py-2.5 rounded-md bg-brand text-brand-on text-sm font-medium hover:bg-brand-hover"

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { and, asc, desc, eq, ilike, isNull, ne, or, sql } from 'drizzle-orm';
 import {
+  businessInventories,
   productCategories,
   products,
   productVariants,
@@ -58,6 +59,17 @@ function generateAutoBarcode(): string {
   return `${digits}${check}`;
 }
 
+function accessibleProductFilter(organizationId: string) {
+  return or(
+    eq(products.organizationId, organizationId),
+    sql`EXISTS (
+      SELECT 1 FROM stock_balances sb
+      INNER JOIN business_inventories bi ON bi.inventory_id = sb.warehouse_id
+      WHERE sb.product_id = ${products.id} AND bi.business_id = ${organizationId}
+    )`,
+  )!;
+}
+
 export class ProductService {
   private readonly inventoryService: InventoryService;
 
@@ -85,11 +97,17 @@ export class ProductService {
           totalQty: sql<string>`COALESCE(SUM(${stockBalances.quantity}), 0)`.as('total_qty'),
         })
         .from(stockBalances)
-        .where(eq(stockBalances.organizationId, organizationId))
+        .innerJoin(
+          businessInventories,
+          and(
+            eq(businessInventories.inventoryId, stockBalances.warehouseId),
+            eq(businessInventories.businessId, organizationId),
+          ),
+        )
         .groupBy(stockBalances.productId)
         .as('prod_stock_agg');
 
-      const conditions = [eq(products.organizationId, organizationId)];
+      const conditions = [accessibleProductFilter(organizationId)];
 
       if (query.status === 'archived') {
         conditions.push(eq(products.status, 'archived'));
@@ -211,9 +229,9 @@ export class ProductService {
         .innerJoin(units, eq(units.id, products.unitId))
         .where(
           and(
-            eq(productVariants.organizationId, organizationId),
             eq(productVariants.status, 'active'),
             isNull(products.deletedAt),
+            accessibleProductFilter(organizationId),
             or(
               sql`LOWER(${productVariants.barcode}) = LOWER(${trimmed})`,
               sql`LOWER(${productVariants.sku}) = LOWER(${trimmed})`,
@@ -226,12 +244,14 @@ export class ProductService {
         const [{ stock }] = await tx
           .select({ stock: sql<string>`COALESCE(SUM(${stockBalances.quantity}), 0)` })
           .from(stockBalances)
-          .where(
+          .innerJoin(
+            businessInventories,
             and(
-              eq(stockBalances.organizationId, organizationId),
-              eq(stockBalances.variantId, variantMatch.variantId),
+              eq(businessInventories.inventoryId, stockBalances.warehouseId),
+              eq(businessInventories.businessId, organizationId),
             ),
-          );
+          )
+          .where(eq(stockBalances.variantId, variantMatch.variantId));
 
         return {
           matchType: 'variant' as const,
@@ -270,8 +290,8 @@ export class ProductService {
         .innerJoin(units, eq(units.id, products.unitId))
         .where(
           and(
-            eq(products.organizationId, organizationId),
             isNull(products.deletedAt),
+            accessibleProductFilter(organizationId),
             or(
               sql`LOWER(${products.barcode}) = LOWER(${trimmed})`,
               sql`LOWER(${products.sku}) = LOWER(${trimmed})`,
@@ -287,12 +307,14 @@ export class ProductService {
       const [{ stock }] = await tx
         .select({ stock: sql<string>`COALESCE(SUM(${stockBalances.quantity}), 0)` })
         .from(stockBalances)
-        .where(
+        .innerJoin(
+          businessInventories,
           and(
-            eq(stockBalances.organizationId, organizationId),
-            eq(stockBalances.productId, productMatch.productId),
+            eq(businessInventories.inventoryId, stockBalances.warehouseId),
+            eq(businessInventories.businessId, organizationId),
           ),
-        );
+        )
+        .where(eq(stockBalances.productId, productMatch.productId));
 
       return {
         matchType: 'product' as const,
@@ -311,7 +333,13 @@ export class ProductService {
           totalQty: sql<string>`COALESCE(SUM(${stockBalances.quantity}), 0)`.as('total_qty'),
         })
         .from(stockBalances)
-        .where(eq(stockBalances.organizationId, organizationId))
+        .innerJoin(
+          businessInventories,
+          and(
+            eq(businessInventories.inventoryId, stockBalances.warehouseId),
+            eq(businessInventories.businessId, organizationId),
+          ),
+        )
         .groupBy(stockBalances.productId)
         .as('prod_detail_stock');
 
@@ -349,7 +377,7 @@ export class ProductService {
         .leftJoin(suppliers, eq(suppliers.id, products.preferredSupplierId))
         .innerJoin(units, eq(units.id, products.unitId))
         .leftJoin(stockAgg, eq(stockAgg.productId, products.id))
-        .where(and(eq(products.id, productId), eq(products.organizationId, organizationId)))
+        .where(and(eq(products.id, productId), accessibleProductFilter(organizationId)))
         .limit(1);
 
       if (!row) throw new NotFoundError('Product not found');
@@ -357,13 +385,7 @@ export class ProductService {
       const variants = await tx
         .select()
         .from(productVariants)
-        .where(
-          and(
-            eq(productVariants.organizationId, organizationId),
-            eq(productVariants.productId, productId),
-            isNull(productVariants.deletedAt),
-          ),
-        )
+        .where(and(eq(productVariants.productId, productId), isNull(productVariants.deletedAt)))
         .orderBy(asc(productVariants.name));
 
       const warehouseStock = await tx
@@ -380,13 +402,15 @@ export class ProductService {
         })
         .from(stockBalances)
         .innerJoin(warehouses, eq(warehouses.id, stockBalances.warehouseId))
-        .leftJoin(productVariants, eq(productVariants.id, stockBalances.variantId))
-        .where(
+        .innerJoin(
+          businessInventories,
           and(
-            eq(stockBalances.organizationId, organizationId),
-            eq(stockBalances.productId, productId),
+            eq(businessInventories.inventoryId, warehouses.id),
+            eq(businessInventories.businessId, organizationId),
           ),
         )
+        .leftJoin(productVariants, eq(productVariants.id, stockBalances.variantId))
+        .where(eq(stockBalances.productId, productId))
         .orderBy(asc(warehouses.name));
 
       return {
@@ -483,6 +507,7 @@ export class ProductService {
 
       const warehouseId =
         input.warehouseId || (await this.inventoryService.getDefaultWarehouseId(tx, organizationId));
+      await this.inventoryService.assertWarehouseAccess(tx, organizationId, warehouseId, 'write');
 
       if (openingQty.gt(0)) {
         await this.inventoryService.recordMovementInTx(tx, {
@@ -628,7 +653,7 @@ export class ProductService {
       const [updated] = await tx
         .update(products)
         .set({ barcode, updatedAt: new Date() })
-        .where(eq(products.id, productId))
+        .where(and(eq(products.id, productId), accessibleProductFilter(organizationId)))
         .returning();
 
       await writeAuditLog(tx, {
@@ -778,11 +803,12 @@ export class ProductService {
         await tx
           .update(products)
           .set({ hasVariants: true, updatedAt: new Date() })
-          .where(eq(products.id, productId));
+          .where(and(eq(products.id, productId), accessibleProductFilter(organizationId)));
       }
 
       const warehouseId =
         input.warehouseId || (await this.inventoryService.getDefaultWarehouseId(tx, organizationId));
+      await this.inventoryService.assertWarehouseAccess(tx, organizationId, warehouseId, 'write');
       const openingQty = dec(input.openingStock ?? 0);
       const effectiveCost = input.purchasePrice ?? Number(prod.purchasePrice);
 

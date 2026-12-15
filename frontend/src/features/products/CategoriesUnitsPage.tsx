@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button';
 import { Card, PageHeader, StatusBadge } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -40,7 +41,7 @@ export function CategoriesUnitsPage() {
         ? apiClient.put(`/categories/${editingCat.id}`, { name: catName, description: catDesc })
         : apiClient.post('/categories', { name: catName, description: catDesc }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['categories'] });
+      syncEntity(qc, 'categories', { businessId: activeOrg?.organizationId });
       showToast('success', editingCat ? 'Category updated' : 'Category created');
       setCatModal(false);
     },
@@ -52,7 +53,7 @@ export function CategoriesUnitsPage() {
   const archiveCat = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/categories/${id}`),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['categories'] });
+      syncEntity(qc, 'categories', { businessId: activeOrg?.organizationId });
       showToast('success', 'Category archived');
     },
   });
@@ -60,7 +61,7 @@ export function CategoriesUnitsPage() {
   const saveUnit = useMutation({
     mutationFn: () => apiClient.post('/units', { name: unitName, shortName: unitShort }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['units'] });
+      syncEntity(qc, 'units', { businessId: activeOrg?.organizationId });
       showToast('success', 'Custom unit created');
       setUnitModal(false);
       setUnitName('');

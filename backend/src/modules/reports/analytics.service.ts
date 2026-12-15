@@ -441,7 +441,7 @@ export class AnalyticsService {
           severity: 'high',
           category: 'Inventory Risk',
           title: 'Low Stock Alert',
-          insight: `Reorder ${String(lowStockItem.name)} — only ${Number(lowStockItem.stock)} units left; avg sales pace will run out soon.`,
+          insight: `Reorder ${String(lowStockItem.name)}: only ${Number(lowStockItem.stock)} units left, and current sales pace will deplete stock soon.`,
           suggestedAction: 'Create Purchase Order',
           actionRoute: '/purchases/orders',
         });
@@ -504,7 +504,7 @@ export class AnalyticsService {
           severity: 'positive',
           category: 'Growth Signal',
           title: 'Top Revenue Driver',
-          insight: `${topProducts[0].name} drives ${topSharePct}% of your revenue — keep buffer stock ready.`,
+          insight: `${topProducts[0].name} drives ${topSharePct}% of your revenue. Keep buffer stock ready.`,
           suggestedAction: 'View Top Invoices',
           actionRoute: '/sales/invoices',
         });

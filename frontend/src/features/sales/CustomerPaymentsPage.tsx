@@ -7,6 +7,8 @@ import { Card, PageHeader, StatusBadge } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { WhatsAppShareButton } from '../../components/WhatsAppShareButton';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -109,8 +111,7 @@ export function CustomerPaymentsPage() {
       });
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['customer-payments-list'] });
-      qc.invalidateQueries({ queryKey: ['tds-receivable'] });
+      syncEntity(qc, 'payments', { businessId: activeOrg?.organizationId });
       showToast('success', 'Saved successfully');
       setModalOpen(false);
       setAmount('');
@@ -182,10 +183,23 @@ export function CustomerPaymentsPage() {
                   <td className="px-4 py-3"><StatusBadge status={p.direction} /></td>
                   <td className="px-4 py-3 text-right font-semibold">{formatCurrency(p.amount, currency)}</td>
                   <td className="px-4 py-3 text-right">
-                    <Button size="sm" variant="secondary" onClick={() => window.print()}>
-                      <Printer className="h-3.5 w-3.5" />
-                      Print
-                    </Button>
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      <WhatsAppShareButton
+                        compact
+                        variant="ghost"
+                        documentType="PAYMENT_RECEIPT"
+                        documentId={p.id}
+                        documentNumber={p.paymentNumber}
+                        customerName={p.customerName}
+                        customerPhone={p.customerPhone}
+                        totalAmount={p.amount}
+                        currency={currency}
+                      />
+                      <Button size="sm" variant="secondary" onClick={() => window.print()}>
+                        <Printer className="h-3.5 w-3.5" />
+                        Print
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -218,9 +232,9 @@ export function CustomerPaymentsPage() {
                 <tr key={e.id}>
                   <td className="px-4 py-3 font-medium">{e.entryNumber}</td>
                   <td className="px-4 py-3">{formatDate(e.entryDate)}</td>
-                  <td className="px-4 py-3">{customerName || '—'}</td>
+                  <td className="px-4 py-3">{customerName || '-'}</td>
                   <td className="px-4 py-3">Sec {e.sectionCode} ({e.ratePercent}%)</td>
-                  <td className="px-4 py-3">{e.certificateNumber || '—'}</td>
+                  <td className="px-4 py-3">{e.certificateNumber || '-'}</td>
                   <td className="px-4 py-3 text-right">{formatCurrency(e.baseAmount, currency)}</td>
                   <td className="px-4 py-3 text-right font-semibold">{formatCurrency(e.tdsAmount, currency)}</td>
                 </tr>

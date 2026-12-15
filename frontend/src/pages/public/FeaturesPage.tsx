@@ -1,23 +1,7 @@
-import {
-  BarChart3,
-  Boxes,
-  FileText,
-  Shield,
-  ShoppingBag,
-  Warehouse,
-} from 'lucide-react';
+import { Boxes, FileText, BarChart3, Shield, ShoppingBag, Warehouse } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { FEATURES_MEGA_GROUPS } from '../../config/navigationCatalog';
 import { usePageSeo } from '../../utils/seo';
-
-const SECTION_ICONS: Record<string, typeof Boxes> = {
-  inventory: Boxes,
-  billing: FileText,
-  purchases: ShoppingBag,
-  warehouses: Warehouse,
-  reports: BarChart3,
-  team: Shield,
-};
 
 const SECTIONS = [
   {
@@ -94,7 +78,7 @@ const SECTIONS = [
 
 export function FeaturesPage() {
   usePageSeo({
-    title: 'Features — LedgerFlow',
+    title: 'Features | LedgerFlow',
     description:
       'Explore inventory control, GST invoicing, purchase orders, GRNs, multi-warehouse transfers, team roles, and business reports in LedgerFlow.',
     canonicalPath: '/features',
@@ -104,6 +88,9 @@ export function FeaturesPage() {
     <div className="bg-surface-bg">
       <section className="bg-surface border-b border-line py-14">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <p className="border-l-2 border-brand pl-3 text-xs font-mono uppercase tracking-[0.14em] text-ink-secondary mb-3">
+            Feature Directory
+          </p>
           <h1 className="text-3xl sm:text-4xl font-semibold text-ink tracking-tight">
             Features Built for Inventory &amp; Billing Operations
           </h1>
@@ -116,81 +103,77 @@ export function FeaturesPage() {
 
       <section className="py-12">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-          {FEATURES_MEGA_GROUPS.map((grp) => {
-            const Icon = SECTION_ICONS[grp.sectionId] || Boxes;
-            return (
-              <div
-                key={grp.heading}
-                id={grp.sectionId}
-                className="scroll-mt-24 bg-surface border border-line rounded-xl p-6 sm:p-8 shadow-card"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-brand text-brand-on flex items-center justify-center shrink-0">
-                    <Icon className="h-5 w-5" strokeWidth={1.75} />
-                  </div>
-                  <div className="space-y-3 flex-1">
-                    <h2 className="text-xl font-semibold text-ink">{grp.heading}</h2>
-                    <p className="text-sm text-ink-secondary leading-relaxed">{grp.summary}</p>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-2">
-                      {grp.items.map((item) => {
-                        const ItemIcon = item.icon;
-                        return (
-                          <div
-                            key={item.label}
-                            className="text-sm text-ink flex items-center gap-2 p-2 rounded-md border border-line bg-surface-subtle/50"
-                          >
-                            <ItemIcon className="h-4 w-4 text-brand shrink-0" strokeWidth={1.75} />
-                            <span>{item.label}</span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+          {FEATURES_MEGA_GROUPS.map((grp, grpIdx) => (
+            <div
+              key={grp.heading}
+              id={grp.sectionId}
+              className="scroll-mt-24 bg-surface border border-line rounded-md p-6 sm:p-8"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
+                  <span className="text-xs font-mono uppercase tracking-[0.14em] text-ink-muted">
+                    0{grpIdx + 1} / Module Group
+                  </span>
+                </div>
+                <h2 className="text-xl font-semibold text-ink">{grp.heading}</h2>
+                <p className="text-sm text-ink-secondary leading-relaxed">{grp.summary}</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border border-line divide-y sm:divide-y-0 sm:gap-px bg-line pt-0">
+                  {grp.items.map((item) => {
+                    const ItemIcon = item.icon;
+                    return (
+                      <div
+                        key={item.label}
+                        className="text-sm text-ink flex items-center gap-2.5 p-3 bg-surface"
+                      >
+                        <ItemIcon className="h-4 w-4 text-brand shrink-0" strokeWidth={1.75} />
+                        <span>{item.label}</span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            );
-          })}
-          {SECTIONS.filter((s) => s.id === 'warehouses').map((sec) => {
-            const Icon = sec.icon;
-            return (
-              <div
-                key={sec.id}
-                id={sec.id}
-                className="scroll-mt-24 bg-surface border border-line rounded-xl p-6 sm:p-8 shadow-card"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-lg bg-brand text-brand-on flex items-center justify-center shrink-0">
-                    <Icon className="h-5 w-5" strokeWidth={1.75} />
-                  </div>
-                  <div className="space-y-3 flex-1">
-                    <h2 className="text-xl font-semibold text-ink">{sec.title}</h2>
-                    <p className="text-sm text-ink-secondary leading-relaxed">{sec.summary}</p>
-                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
-                      {sec.bullets.map((b) => (
-                        <li key={b} className="text-sm text-ink flex items-start gap-2">
-                          <span className="w-1.5 h-1.5 rounded-full bg-brand mt-2 shrink-0" />
-                          <span>{b}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+            </div>
+          ))}
+          {SECTIONS.filter((s) => s.id === 'warehouses').map((sec) => (
+            <div
+              key={sec.id}
+              id={sec.id}
+              className="scroll-mt-24 bg-surface border border-line rounded-md p-6 sm:p-8"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-line">
+                  <span className="text-xs font-mono uppercase tracking-[0.14em] text-ink-muted">
+                    0{FEATURES_MEGA_GROUPS.length + 1} / Warehouse Architecture
+                  </span>
                 </div>
+                <h2 className="text-xl font-semibold text-ink">{sec.title}</h2>
+                <p className="text-sm text-ink-secondary leading-relaxed">{sec.summary}</p>
+                <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+                  {sec.bullets.map((b) => (
+                    <li key={b} className="text-sm text-ink flex items-start gap-2">
+                      <span className="w-1.5 h-1.5 bg-brand mt-2 shrink-0" />
+                      <span>{b}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       </section>
 
       <section className="pb-16">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="bg-surface border border-line rounded-xl p-8 shadow-card">
-            <h2 className="text-xl font-semibold text-ink">Ready to organize your workflow?</h2>
-            <p className="text-sm text-ink-secondary mt-2 mb-5">
-              Set up your organization in minutes and start managing inventory and billing together.
-            </p>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="bg-surface border border-line rounded-md p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-semibold text-ink">Ready to organize your workflow?</h2>
+              <p className="text-sm text-ink-secondary mt-1">
+                Set up your organization in minutes and start managing inventory and billing together.
+              </p>
+            </div>
             <Link
               to="/register"
-              className="inline-flex items-center justify-center px-6 py-2.5 rounded-md bg-brand text-brand-on text-sm font-medium hover:bg-brand-hover"
+              className="inline-flex items-center justify-center px-6 py-2.5 rounded-md bg-brand text-brand-on text-sm font-medium hover:bg-brand-hover shrink-0"
             >
               Start Free Trial
             </Link>

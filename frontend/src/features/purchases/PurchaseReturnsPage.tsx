@@ -9,6 +9,7 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -127,9 +128,7 @@ export function PurchaseReturnsPage() {
           })),
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['purchase-returns'] });
-      qc.invalidateQueries({ queryKey: ['debit-notes'] });
-      qc.invalidateQueries({ queryKey: ['products'] });
+      syncEntity(qc, 'purchases', { businessId: activeOrg?.organizationId });
       setCreateOpen(false);
       setReason('');
       showToast('success', 'Purchase return recorded & debit note issued');
@@ -146,8 +145,7 @@ export function PurchaseReturnsPage() {
         amount: Number(applyAmount),
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['debit-notes'] });
-      qc.invalidateQueries({ queryKey: ['purchases'] });
+      syncEntity(qc, 'purchases', { businessId: activeOrg?.organizationId });
       setApplyModalDn(null);
       showToast('success', 'Debit note applied to bill');
     },
@@ -289,7 +287,7 @@ export function PurchaseReturnsPage() {
             <option value="">Select received bill...</option>
             {receivedBills.map((b) => (
               <option key={b.id} value={b.id}>
-                {b.purchaseNumber} — {b.supplierNameSnapshot}
+                {b.purchaseNumber} | {b.supplierNameSnapshot}
               </option>
             ))}
           </Select>
@@ -375,7 +373,7 @@ export function PurchaseReturnsPage() {
             <option value="">Select unpaid bill...</option>
             {unpaidBills.map((b) => (
               <option key={b.id} value={b.id}>
-                {b.purchaseNumber} — Due: {formatCurrency(b.balanceDue, currency)}
+                {b.purchaseNumber} | Due: {formatCurrency(b.balanceDue, currency)}
               </option>
             ))}
           </Select>

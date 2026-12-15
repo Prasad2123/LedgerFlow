@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { env } from '../../config/env.js';
 import {
   authIdentities,
+  businessInventories,
   expenseCategories,
   invoiceSettings,
   membershipRoles,
@@ -51,6 +52,7 @@ export const onboardingSchema = z
     financialYearStartMonth: z.coerce.number().int().min(1).max(12).default(4),
     invoicePrefix: z.string().trim().min(1).max(20).default('INV'),
     defaultPaymentTerms: z.string().trim().max(100).optional().default('Due on Receipt'),
+    sharedInventoryIds: z.array(z.string().uuid()).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.gstRegistered) {
@@ -95,10 +97,14 @@ export class OrganizationService {
         organizationId: organizations.id,
         organizationName: organizations.name,
         slug: organizations.slug,
+        businessType: organizations.businessType,
+        city: organizations.city,
+        gstin: organizations.gstin,
         currency: organizations.currency,
         timezone: organizations.timezone,
         state: organizations.state,
         gstRegistered: organizations.gstRegistered,
+        ownerUserId: organizations.ownerUserId,
         isOwner: organizationMemberships.isOwner,
         isActive: organizationMemberships.isActive,
       })
@@ -125,7 +131,10 @@ export class OrganizationService {
     return rows.length > 0;
   }
 
-  async createOrganizationFromOnboarding(userId: string, input: OnboardingInput) {
+  async createOrganizationFromOnboarding(
+    userId: string,
+    input: OnboardingInput & { sharedInventoryIds?: string[] },
+  ) {
     return this.dbProvider.transaction(async (tx) => {
       await tx
         .update(users)
@@ -167,12 +176,52 @@ export class OrganizationService {
         defaultPaymentTerms: input.defaultPaymentTerms,
       });
 
-      await tx.insert(warehouses).values({
-        organizationId: org.id,
-        name: 'Main Warehouse',
-        code: 'MAIN',
-        isDefault: true,
-      });
+      const [defaultWarehouse] = await tx
+        .insert(warehouses)
+        .values({
+          organizationId: org.id,
+          name: 'Main Warehouse',
+          code: 'MAIN',
+          isDefault: true,
+        })
+        .returning();
+
+      await tx
+        .insert(businessInventories)
+        .values({
+          businessId: org.id,
+          inventoryId: defaultWarehouse.id,
+          isDefault: true,
+          accessMode: 'read_write',
+        })
+        .onConflictDoNothing();
+
+      if (input.sharedInventoryIds && input.sharedInventoryIds.length > 0) {
+        const ownedWh = await tx
+          .select({ id: warehouses.id })
+          .from(warehouses)
+          .innerJoin(organizations, eq(organizations.id, warehouses.organizationId))
+          .where(
+            and(
+              inArray(warehouses.id, input.sharedInventoryIds),
+              eq(organizations.ownerUserId, userId),
+              eq(warehouses.isActive, true),
+            ),
+          );
+        if (ownedWh.length > 0) {
+          await tx
+            .insert(businessInventories)
+            .values(
+              ownedWh.map((w) => ({
+                businessId: org.id,
+                inventoryId: w.id,
+                isDefault: false,
+                accessMode: 'read_write' as const,
+              })),
+            )
+            .onConflictDoNothing();
+        }
+      }
 
       await tx.insert(units).values(
         DEFAULT_UNITS.map((u) => ({

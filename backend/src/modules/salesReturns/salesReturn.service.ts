@@ -1,6 +1,7 @@
 import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import {
   creditNotes,
+  customers,
   organizations,
   salesInvoiceItems,
   salesInvoices,
@@ -68,6 +69,7 @@ export class SalesReturnService {
           invoiceNumber: salesInvoices.invoiceNumber,
           customerId: salesReturns.customerId,
           customerName: salesInvoices.customerNameSnapshot,
+          customerPhone: salesInvoices.customerPhoneSnapshot,
           reason: salesReturns.reason,
           subtotal: salesReturns.subtotal,
           taxAmount: salesReturns.taxAmount,
@@ -384,6 +386,8 @@ export class SalesReturnService {
           remainingAmount: creditNotes.remainingAmount,
           status: creditNotes.status,
           customerId: creditNotes.customerId,
+          customerName: customers.name,
+          customerPhone: customers.phone,
           salesInvoiceId: creditNotes.salesInvoiceId,
           salesReturnId: creditNotes.salesReturnId,
           returnNumber: salesReturns.returnNumber,
@@ -391,6 +395,7 @@ export class SalesReturnService {
         })
         .from(creditNotes)
         .leftJoin(salesReturns, eq(salesReturns.id, creditNotes.salesReturnId))
+        .leftJoin(customers, eq(customers.id, creditNotes.customerId))
         .where(whereClause)
         .orderBy(desc(creditNotes.issueDate), desc(creditNotes.createdAt))
         .limit(query.limit)

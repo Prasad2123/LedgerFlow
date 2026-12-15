@@ -37,6 +37,7 @@ const PricingPage = lazyNamed(() => import('../pages/public/PricingPage'), 'Pric
 const PartnersPage = lazyNamed(() => import('../pages/public/PartnersPage'), 'PartnersPage');
 const PrivacyPage = lazyNamed(() => import('../pages/public/LegalPages'), 'PrivacyPage');
 const TermsPage = lazyNamed(() => import('../pages/public/LegalPages'), 'TermsPage');
+const SharedDocumentPage = lazyNamed(() => import('../pages/public/SharedDocumentPage'), 'SharedDocumentPage');
 
 const DashboardPage = lazyNamed(() => import('../features/dashboard/DashboardPage'), 'DashboardPage');
 const ApprovalsPage = lazyNamed(() => import('../features/approvals/ApprovalsPage'), 'ApprovalsPage');
@@ -160,8 +161,8 @@ const SuppliersPage = lazyNamed(() => import('../features/suppliers/SuppliersPag
 function PageLoader() {
   return (
     <div className="p-8 space-y-4">
-      <div className="h-7 w-48 rounded bg-surface-subtle animate-pulse" />
-      <div className="h-64 rounded-lg bg-surface border border-line animate-pulse" />
+      <div className="h-7 w-48 rounded-md bg-surface-subtle border border-line" />
+      <div className="h-64 rounded-md bg-surface border border-line" />
     </div>
   );
 }
@@ -205,6 +206,9 @@ export function AppRouter() {
             </ProtectedRoute>
           }
         />
+
+        {/* Public Shared Document View (Tokenized Read-Only Customer PDF/Print Link) */}
+        <Route path="/share/:token" element={<SharedDocumentPage />} />
 
         {/* Dedicated Error Routes */}
         <Route path="/401" element={<UnauthorizedPage />} />

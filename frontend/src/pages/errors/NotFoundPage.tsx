@@ -7,7 +7,7 @@ export function NotFoundPage() {
   const navigate = useNavigate();
   return (
     <ErrorPageTemplate
-      code="404 — Page Not Found"
+      code="404 | Page Not Found"
       title="We couldn't find that page"
       description="The page you requested does not exist or may have been moved."
       icon={FileQuestion}

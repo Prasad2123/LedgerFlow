@@ -15,6 +15,7 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -133,8 +134,7 @@ export function PurchaseOrdersPage() {
           })),
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['purchase-orders'] });
-      qc.invalidateQueries({ queryKey: ['approvals'] });
+      syncEntity(qc, 'purchaseOrders', { businessId: activeOrg?.organizationId });
       setCreateOpen(false);
       setSupplierId('');
       setNotes('');
@@ -150,7 +150,7 @@ export function PurchaseOrdersPage() {
     mutationFn: ({ id, status }: { id: string; status: 'approved' | 'ordered' | 'cancelled' }) =>
       apiClient.post(`/purchase-orders/${id}/status`, { status }),
     onSuccess: (_, vars) => {
-      qc.invalidateQueries({ queryKey: ['purchase-orders'] });
+      syncEntity(qc, 'purchaseOrders', { businessId: activeOrg?.organizationId });
       qc.invalidateQueries({ queryKey: ['purchase-order', vars.id] });
       showToast('success', `Purchase order ${vars.status}`);
     },
@@ -293,7 +293,7 @@ export function PurchaseOrdersPage() {
               <option value="">Default Warehouse</option>
               {mergeCreated(warehousesQ.data, extraWarehouses).map((w) => (
                 <option key={w.id} value={w.id}>
-                  {w.name}
+                  {w.name}{w.isShared ? ' [Shared]' : ''}
                 </option>
               ))}
             </Select>

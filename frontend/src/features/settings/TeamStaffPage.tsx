@@ -366,7 +366,7 @@ export function TeamStaffPage() {
                   <tr key={member.membershipId} className="hover:bg-surface-bg/70 transition-colors">
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span className="font-mono text-xs font-medium px-2 py-0.5 rounded bg-surface-subtle border border-line text-ink">
-                        {member.employeeCode || '—'}
+                        {member.employeeCode || '-'}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -781,7 +781,7 @@ export function TeamStaffPage() {
       <Modal
         open={Boolean(resetTarget)}
         onClose={() => setResetTarget(null)}
-        title={resetTarget ? `Reset Password — ${resetTarget.fullName}` : 'Reset Password'}
+        title={resetTarget ? `Reset Password: ${resetTarget.fullName}` : 'Reset Password'}
       >
         <form onSubmit={handleResetSubmit} className="space-y-4">
           {resetError && (
@@ -876,11 +876,11 @@ export function TeamStaffPage() {
             <div className="grid grid-cols-2 gap-3 bg-surface-bg border border-line rounded-md p-3.5 text-xs">
               <div>
                 <p className="text-ink-muted">Employee ID</p>
-                <p className="font-mono font-semibold text-ink">{viewTarget.employeeCode || '—'}</p>
+                <p className="font-mono font-semibold text-ink">{viewTarget.employeeCode || '-'}</p>
               </div>
               <div>
                 <p className="text-ink-muted">Role</p>
-                <p className="font-medium text-ink">{viewTarget.roles[0]?.name || '—'}</p>
+                <p className="font-medium text-ink">{viewTarget.roles[0]?.name || '-'}</p>
               </div>
               <div>
                 <p className="text-ink-muted">Email</p>
@@ -888,12 +888,12 @@ export function TeamStaffPage() {
               </div>
               <div>
                 <p className="text-ink-muted">Phone</p>
-                <p className="text-ink">{viewTarget.phone || '—'}</p>
+                <p className="text-ink">{viewTarget.phone || '-'}</p>
               </div>
               <div>
                 <p className="text-ink-muted">Designation / Dept</p>
                 <p className="text-ink">
-                  {[viewTarget.designation, viewTarget.department].filter(Boolean).join(' • ') || '—'}
+                  {[viewTarget.designation, viewTarget.department].filter(Boolean).join(' • ') || '-'}
                 </p>
               </div>
               <div>
@@ -907,7 +907,7 @@ export function TeamStaffPage() {
               <div>
                 <p className="text-ink-muted">Last Temp Reset</p>
                 <p className="text-ink">
-                  {viewTarget.lastPasswordResetAt ? formatDate(viewTarget.lastPasswordResetAt) : '—'}
+                  {viewTarget.lastPasswordResetAt ? formatDate(viewTarget.lastPasswordResetAt) : '-'}
                 </p>
               </div>
             </div>

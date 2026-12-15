@@ -118,10 +118,10 @@ export function EwayDispatchPage() {
                 <td className="px-4 py-3">{r.customerName}</td>
                 <td className="px-4 py-3 text-xs">
                   <div>{r.eway.transporterName || 'Self / Direct'}</div>
-                  <div className="text-ink-secondary font-mono">{r.eway.vehicleNumber || '—'}</div>
+                  <div className="text-ink-secondary font-mono">{r.eway.vehicleNumber || '-'}</div>
                 </td>
                 <td className="px-4 py-3 text-xs uppercase">{r.eway.transportMode} · {r.eway.distanceKm} km</td>
-                <td className="px-4 py-3">{r.eway.validUntil ? formatDate(r.eway.validUntil) : '—'}</td>
+                <td className="px-4 py-3">{r.eway.validUntil ? formatDate(r.eway.validUntil) : '-'}</td>
                 <td className="px-4 py-3"><StatusBadge status={r.eway.status} /></td>
                 <td className="px-4 py-3 text-right">
                   <Button size="sm" variant="secondary" onClick={() => downloadEwbJson(r)}>

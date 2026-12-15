@@ -66,7 +66,7 @@ export function ChartCard({
       </div>
 
       {isLoading ? (
-        <div className={`${heightClass} w-full rounded-lg bg-surface-subtle animate-pulse`} />
+        <div className={`${heightClass} w-full rounded-md bg-surface-subtle border border-line`} />
       ) : isEmpty ? (
         <div
           className={`${heightClass} w-full rounded-lg border border-dashed border-line flex flex-col items-center justify-center gap-2 text-ink-secondary`}

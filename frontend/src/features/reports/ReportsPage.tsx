@@ -265,7 +265,7 @@ export function ReportsPage({ initialTab = 'visual' }: { initialTab?: ReportTab 
         return [
           { key: 'sku', header: 'SKU', render: (r) => <span className="font-mono text-xs">{String(r.sku)}</span> },
           { key: 'name', header: 'Product', render: (r) => <span className="font-medium">{String(r.name)}</span> },
-          { key: 'hsnSac', header: 'HSN/SAC', render: (r) => <span className="text-xs text-ink-muted">{String(r.hsnSac ?? '—')}</span> },
+          { key: 'hsnSac', header: 'HSN/SAC', render: (r) => <span className="text-xs text-ink-muted">{String(r.hsnSac ?? '-')}</span> },
           { key: 'currentStock', header: 'Stock', align: 'right', render: (r) => `${r.currentStock} ${r.unitShortName || ''}` },
           { key: 'avgCost', header: 'Avg Cost', align: 'right', render: (r) => formatCurrency(String(r.avgCost ?? r.purchasePrice ?? 0), currency) },
           { key: 'stockValue', header: 'Cost Valuation', align: 'right', render: (r) => <span className="font-semibold">{formatCurrency(String(r.stockValue), currency)}</span> },
@@ -356,7 +356,7 @@ export function ReportsPage({ initialTab = 'visual' }: { initialTab?: ReportTab 
             },
           },
           { key: 'newBalance', header: 'New Bal', align: 'right', render: (r) => String(r.newBalance) },
-          { key: 'referenceNumber', header: 'Reference', render: (r) => <span className="font-mono text-xs">{String(r.referenceNumber ?? '—')}</span> },
+          { key: 'referenceNumber', header: 'Reference', render: (r) => <span className="font-mono text-xs">{String(r.referenceNumber ?? '-')}</span> },
         ];
     }
   };

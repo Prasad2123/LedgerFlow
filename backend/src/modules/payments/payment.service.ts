@@ -87,6 +87,7 @@ export class PaymentService {
           partyType: payments.partyType,
           customerId: payments.customerId,
           customerName: customers.name,
+          customerPhone: customers.phone,
           supplierId: payments.supplierId,
           supplierName: suppliers.name,
           paymentDate: payments.paymentDate,

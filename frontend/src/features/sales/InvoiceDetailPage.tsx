@@ -7,6 +7,8 @@ import { Card, PageHeader, StatusBadge } from '../../components/ui/Card';
 import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { WhatsAppShareButton } from '../../components/WhatsAppShareButton';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -76,7 +78,7 @@ export function InvoiceDetailPage() {
   const finalizeMutation = useMutation({
     mutationFn: () => apiClient.post(`/sales/invoices/${id}/finalize`, {}),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['invoice-detail', id] });
+      syncEntity(qc, 'invoices');
       showToast('success', 'Invoice finalized and stock updated');
     },
     onError: (err) => {
@@ -95,7 +97,7 @@ export function InvoiceDetailPage() {
         idempotencyKey: `inv-pay-${id}-${Date.now()}`,
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['invoice-detail', id] });
+      syncEntity(qc, 'payments');
       showToast('success', 'Payment recorded');
       setPayModal(false);
     },
@@ -107,7 +109,7 @@ export function InvoiceDetailPage() {
   const cancelMutation = useMutation({
     mutationFn: () => apiClient.post(`/sales/invoices/${id}/cancel`, { reason: cancelReason }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['invoice-detail', id] });
+      syncEntity(qc, 'invoices');
       showToast('success', 'Invoice cancelled and stock reversed');
       setCancelModal(false);
     },
@@ -139,6 +141,26 @@ export function InvoiceDetailPage() {
                   <Printer className="h-4 w-4" />
                   Print / PDF
                 </Button>
+                <WhatsAppShareButton
+                  documentType="INVOICE"
+                  documentId={inv.id}
+                  documentNumber={inv.invoiceNumber}
+                  documentLabel={
+                    inv.docType === 'proforma'
+                      ? 'Proforma Bill'
+                      : inv.docType === 'pos_bill'
+                        ? 'POS Receipt'
+                        : inv.docType === 'dispatch_challan'
+                          ? 'Dispatch Challan'
+                          : 'Invoice'
+                  }
+                  customerName={inv.customerNameSnapshot}
+                  customerPhone={inv.customerPhoneSnapshot}
+                  totalAmount={inv.grandTotal}
+                  balanceDue={inv.balanceDue}
+                  businessName={org?.name}
+                  currency={currency}
+                />
                 {inv.status === 'draft' && hasPermission('sales:create') && (
                   <Button onClick={() => finalizeMutation.mutate()} isLoading={finalizeMutation.isPending}>
                     <CheckCircle className="h-4 w-4" />
@@ -241,7 +263,7 @@ export function InvoiceDetailPage() {
             </div>
             <div className="sm:text-right">
               <p className="font-semibold uppercase text-ink-secondary mb-1">Supply Details</p>
-              <p className="text-ink">Place of Supply: {inv.placeOfSupply || org.state || '—'}</p>
+              <p className="text-ink">Place of Supply: {inv.placeOfSupply || org.state || '-'}</p>
               <p className="text-ink-secondary">
                 Tax Type: {inv.gstApplicable ? (inv.isInterState ? 'IGST' : 'CGST + SGST') : 'Non-GST'}
               </p>

@@ -40,7 +40,7 @@ export function PurchasesListPage() {
     },
     { key: 'purchaseDate', header: 'Date', render: (p) => formatDate(p.purchaseDate) },
     { key: 'supplierNameSnapshot', header: 'Supplier', render: (p) => p.supplierNameSnapshot },
-    { key: 'supplierInvoiceNumber', header: 'Bill Ref', render: (p) => p.supplierInvoiceNumber || '—' },
+    { key: 'supplierInvoiceNumber', header: 'Bill Ref', render: (p) => p.supplierInvoiceNumber || '-' },
     {
       key: 'grandTotal',
       header: 'Total',

@@ -14,7 +14,16 @@ import { ReportsPage } from '../features/reports/ReportsPage';
 import { FinancialStatementsPage } from '../features/reports/FinancialStatementsPage';
 import { SuperAdminPage } from '../features/admin/SuperAdminPage';
 import { QuickAddProductModal } from '../components/quick-add';
+import { WhatsAppShareButton } from '../components/WhatsAppShareButton';
+import { matchesEntityQueryKey } from '../lib/queryKeys';
+import { resolveSyncTargets, syncEntity } from '../lib/syncCache';
 import { formatSellingPrice, hasSellingPrice } from '../utils/format';
+import {
+  buildWhatsAppDocumentMessage,
+  buildWhatsAppShareUrl,
+  isMobileDevice,
+  normalizeWhatsAppPhone,
+} from '../utils/whatsapp';
 import { SalesDocPage } from '../features/sales/SalesDocPage';
 import { JournalVouchersPage } from '../features/books/BooksWorkspacePages';
 import { ImportWizardPage } from '../features/settings/ImportWizardPage';
@@ -440,5 +449,112 @@ describe('LedgerFlow Frontend Foundation & Error Pages', () => {
     expect(screen.getByDisplayValue('Tata Salt 1kg')).toBeInTheDocument();
     expect(screen.getByText(/Selling Price \(Optional\)/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText('Leave blank to set during billing')).toBeInTheDocument();
+  });
+
+  it('normalizes Indian WhatsApp numbers, builds device-aware share URLs, and handles missing phone fallback', async () => {
+    const user = userEvent.setup();
+
+    expect(normalizeWhatsAppPhone('+91 98765-43210')).toBe('919876543210');
+    expect(normalizeWhatsAppPhone('09876543210')).toBe('919876543210');
+    expect(normalizeWhatsAppPhone('9876543210')).toBe('919876543210');
+
+    expect(isMobileDevice('Mozilla/5.0 (Linux; Android 14; Pixel 8)')).toBe(true);
+    expect(isMobileDevice('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe(false);
+
+    const msgWithDue = buildWhatsAppDocumentMessage({
+      customerName: 'Apex Traders',
+      documentLabel: 'Invoice',
+      documentNumber: 'INV-2026-001',
+      businessName: 'Hardware Shop',
+      totalAmount: 1500,
+      balanceDue: 500,
+      shareUrl: 'https://ledgerflow2026.netlify.app/share/abc123',
+    });
+    expect(msgWithDue).toContain('Hello Apex Traders,');
+    expect(msgWithDue).toContain('Here is your Invoice (INV-2026-001) from *Hardware Shop*.');
+    expect(msgWithDue).toContain('Balance Due:');
+    expect(msgWithDue).toContain('https://ledgerflow2026.netlify.app/share/abc123');
+
+    const msgPaid = buildWhatsAppDocumentMessage({
+      customerName: 'Apex Traders',
+      documentLabel: 'Quotation',
+      documentNumber: 'QT-001',
+      businessName: 'Hardware Shop',
+      totalAmount: 1500,
+      balanceDue: 0,
+      shareUrl: 'https://ledgerflow2026.netlify.app/share/abc123',
+    });
+    expect(msgPaid).not.toContain('Balance Due:');
+
+    expect(
+      buildWhatsAppShareUrl(
+        '9876543210',
+        'Hi',
+        'web',
+        'Mozilla/5.0 (Linux; Android 14)',
+      ),
+    ).toBe('https://wa.me/919876543210?text=Hi');
+    expect(
+      buildWhatsAppShareUrl(
+        '9876543210',
+        'Hi',
+        'web',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      ),
+    ).toBe('https://web.whatsapp.com/send?phone=919876543210&text=Hi');
+    expect(
+      buildWhatsAppShareUrl(
+        '9876543210',
+        'Hi',
+        'app',
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+      ),
+    ).toBe('https://wa.me/919876543210?text=Hi');
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter>
+          <ToastProvider>
+            <AuthProvider>
+              <WhatsAppShareButton
+                documentType="INVOICE"
+                documentId="00000000-0000-0000-0000-000000000001"
+                documentNumber="INV-2026-001"
+                customerName="Walk-in Customer"
+                customerPhone={null}
+                totalAmount={1500}
+              />
+            </AuthProvider>
+          </ToastProvider>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Share Invoice INV-2026-001 on WhatsApp/i }));
+    expect(await screen.findByText(/Customer WhatsApp Number/i)).toBeInTheDocument();
+  });
+
+  it('resolves dependent sync targets and invalidates both standardized and selector query keys', () => {
+    const invoiceTargets = resolveSyncTargets('invoices');
+    expect(invoiceTargets).toContain('invoices');
+    expect(invoiceTargets).toContain('products');
+    expect(invoiceTargets).toContain('customers');
+    expect(invoiceTargets).toContain('dashboard');
+    expect(invoiceTargets).toContain('reports');
+
+    expect(matchesEntityQueryKey(['products', 'org-1', {}], 'products')).toBe(true);
+    expect(matchesEntityQueryKey(['products-billing', 'org-1'], 'products')).toBe(true);
+    expect(matchesEntityQueryKey(['sales-invoices', 'org-1'], 'invoices')).toBe(true);
+    expect(matchesEntityQueryKey(['dashboard-summary', 'org-1'], 'dashboard')).toBe(true);
+
+    const qc = new QueryClient();
+    const invSpy = vi.spyOn(qc, 'invalidateQueries');
+    syncEntity(qc, 'products', { broadcast: false, businessId: 'org-1' });
+    expect(invSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        refetchType: 'all',
+      }),
+    );
   });
 });

@@ -9,6 +9,7 @@ import { partnerInquiries } from '../../database/schema.js';
 import { validateBody } from '../../middleware/validate.js';
 import type { DatabaseProvider } from '../../providers/interfaces.js';
 import { ConflictError } from '../../utils/errors.js';
+import { DocumentShareService } from '../documents/documentShare.service.js';
 
 const sanitizePlainText = (v: string) =>
   v
@@ -47,6 +48,7 @@ const partnerInquirySchema = z.object({
 
 export function createPublicRouter(dbProvider: DatabaseProvider): Router {
   const router = Router();
+  const documentShareService = new DocumentShareService(dbProvider);
 
   const inquiryRateLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -139,6 +141,15 @@ export function createPublicRouter(dbProvider: DatabaseProvider): Router {
       }
     },
   );
+
+  router.get('/share/:token', async (req: Request, res: Response, next) => {
+    try {
+      const data = await documentShareService.getPublicDocumentByToken(String(req.params.token));
+      res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   return router;
 }

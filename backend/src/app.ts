@@ -5,6 +5,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { env, isPlaceholderValue } from './config/env.js';
 import { logger } from './config/logger.js';
+import { realtimeBus, type RealtimeAction, type RealtimeEntity } from './lib/realtimeBus.js';
 import { normalizeCorsOrigins } from './utils/cookies.js';
 import { createAuthenticateMiddleware } from './middleware/authenticate.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -19,6 +20,7 @@ import { createCleanupRouter } from './modules/cleanup/cleanup.routes.js';
 import { createComplianceRouter } from './modules/compliance/compliance.routes.js';
 import { createCustomerRouter } from './modules/customers/customer.routes.js';
 import { createDashboardRouter } from './modules/dashboard/dashboard.routes.js';
+import { createDocumentShareRouter } from './modules/documents/documentShare.routes.js';
 import { createExpenseRouter } from './modules/expenses/expense.routes.js';
 import { createGoodsReceiptRouter } from './modules/goodsReceipts/goodsReceipt.routes.js';
 import { createImportRouter } from './modules/imports/import.routes.js';
@@ -38,6 +40,7 @@ import {
 } from './modules/purchaseReturns/purchaseReturn.routes.js';
 import { createPurchaseRouter } from './modules/purchases/purchase.routes.js';
 import { createQuotationRouter } from './modules/quotations/quotation.routes.js';
+import { createRealtimeRouter } from './modules/realtime/realtime.routes.js';
 import { createReportsRouter } from './modules/reports/reports.routes.js';
 import { createSalesRouter } from './modules/sales/sales.routes.js';
 import { createSalesExtensionsRouter } from './modules/salesExtensions/salesExtensions.routes.js';
@@ -83,12 +86,21 @@ export function createApp(deps: AppDependencies): Express {
         return callback(new Error(`Origin ${origin} not allowed by CORS`));
       },
       credentials: true,
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Organization-Id', 'Idempotency-Key'],
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-Organization-Id',
+        'X-Business-Id',
+        'Idempotency-Key',
+      ],
     }),
   );
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
-  app.use(apiRateLimiter);
+  app.use((req, res, next) => {
+    if (req.path === '/api/v1/realtime/events') return next();
+    return apiRateLimiter(req, res, next);
+  });
 
   app.use((req, res, next) => {
     const requestId =
@@ -160,6 +172,85 @@ export function createApp(deps: AppDependencies): Express {
   // Platform Super Admin Bird's-Eye View routes (strictly excluded from tenant ERP workspace)
   v1.use('/admin', authenticate, requireSuperAdmin, createAdminRouter(deps.dbProvider));
 
+  // Real-time SSE hub (strictly tenant-isolated via resolveOrganization)
+  v1.use('/realtime', authenticate, resolveOrganization, createRealtimeRouter());
+
+  // Publish tenant-scoped realtime sync events whenever a mutation succeeds
+  v1.use((req, res, next) => {
+    if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+      return next();
+    }
+
+    const resolveEntityFromPath = (
+      path: string,
+      method: string,
+      body: Record<string, unknown> | undefined,
+    ): { entity: RealtimeEntity; action: RealtimeAction } | null => {
+      if (path.startsWith('/documents/share-link') || path.startsWith('/imports/preview')) {
+        return null;
+      }
+      const action: RealtimeAction =
+        method === 'DELETE' ? 'deleted' : method === 'POST' ? 'created' : 'updated';
+
+      if (path.startsWith('/products')) return { entity: 'products', action };
+      if (path.startsWith('/categories')) return { entity: 'categories', action };
+      if (path.startsWith('/units')) return { entity: 'units', action };
+      if (path.startsWith('/inventory') || path.startsWith('/stock-counts')) {
+        return { entity: 'inventories', action };
+      }
+      if (path.startsWith('/warehouses')) {
+        return {
+          entity: path.includes('/links') ? 'inventories' : 'warehouses',
+          action,
+        };
+      }
+      if (path.startsWith('/transfers')) return { entity: 'transfers', action };
+      if (path.startsWith('/customers')) return { entity: 'customers', action };
+      if (path.startsWith('/suppliers')) return { entity: 'suppliers', action };
+      if (path.startsWith('/purchase-orders')) return { entity: 'purchaseOrders', action };
+      if (path.startsWith('/goods-receipts') || path.startsWith('/purchases') || path.startsWith('/purchase-returns') || path.startsWith('/debit-notes')) {
+        return { entity: 'purchases', action };
+      }
+      if (path.startsWith('/quotations')) return { entity: 'quotations', action };
+      if (path.startsWith('/sales-orders')) return { entity: 'salesOrders', action };
+      if (path.startsWith('/sales-returns')) return { entity: 'salesReturns', action };
+      if (path.startsWith('/credit-notes')) return { entity: 'creditNotes', action };
+      if (path.startsWith('/sales')) return { entity: 'invoices', action };
+      if (path.startsWith('/payments')) return { entity: 'payments', action };
+      if (path.startsWith('/expenses')) return { entity: 'expenses', action };
+      if (path.startsWith('/organizations/businesses')) return { entity: 'businesses', action };
+      if (path.startsWith('/organizations')) return { entity: 'settings', action };
+      if (path.startsWith('/approvals')) return { entity: 'expenses', action };
+      if (path.startsWith('/imports/commit')) {
+        const t = String(body?.entityType ?? '');
+        if (t === 'customers') return { entity: 'customers', action: 'created' };
+        if (t === 'suppliers') return { entity: 'suppliers', action: 'created' };
+        return { entity: 'products', action: 'created' };
+      }
+      if (path.startsWith('/trash') || path.startsWith('/cleanup')) {
+        return { entity: 'inventories', action: 'updated' };
+      }
+      return null;
+    };
+
+    const routePath = (req.originalUrl || '').split('?')[0].replace(/^\/api\/v1/, '') || req.path;
+
+    res.on('finish', () => {
+      if (res.statusCode < 200 || res.statusCode >= 400) return;
+      const orgId = req.tenant?.organizationId;
+      if (!orgId) return;
+      const mapped = resolveEntityFromPath(
+        routePath,
+        req.method,
+        req.body as Record<string, unknown> | undefined,
+      );
+      if (mapped) {
+        realtimeBus.emit(orgId, mapped.entity, mapped.action);
+      }
+    });
+    next();
+  });
+
   // Tenant-scoped routes (require authenticated user + active organization membership)
   v1.use(
     '/organizations',
@@ -188,6 +279,7 @@ export function createApp(deps: AppDependencies): Express {
   v1.use('/sales-ext', authenticate, resolveOrganization, createSalesExtensionsRouter(deps.dbProvider));
   v1.use('/sales-returns', authenticate, resolveOrganization, createSalesReturnRouter(deps.dbProvider));
   v1.use('/credit-notes', authenticate, resolveOrganization, createCreditNoteRouter(deps.dbProvider));
+  v1.use('/documents', authenticate, resolveOrganization, createDocumentShareRouter(deps.dbProvider));
   v1.use('/payments', authenticate, resolveOrganization, createPaymentRouter(deps.dbProvider));
   v1.use('/expenses', authenticate, resolveOrganization, createExpenseRouter(deps.dbProvider));
   v1.use('/books', authenticate, resolveOrganization, createBooksRouter(deps.dbProvider));

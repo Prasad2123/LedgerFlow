@@ -285,7 +285,7 @@ export class SalesService {
       })
       .from(products)
       .innerJoin(units, eq(units.id, products.unitId))
-      .where(and(eq(products.organizationId, organizationId), inArray(products.id, productIds)));
+      .where(inArray(products.id, productIds));
 
     const prodMap = new Map(prodRows.map((p) => [p.id, p]));
 
@@ -297,12 +297,7 @@ export class SalesService {
         ? await tx
             .select()
             .from(productVariants)
-            .where(
-              and(
-                eq(productVariants.organizationId, organizationId),
-                inArray(productVariants.id, variantIds),
-              ),
-            )
+            .where(inArray(productVariants.id, variantIds))
         : [];
     const variantMap = new Map(variantRows.map((v) => [v.id, v]));
 
@@ -316,7 +311,6 @@ export class SalesService {
       .from(stockBalances)
       .where(
         and(
-          eq(stockBalances.organizationId, organizationId),
           eq(stockBalances.warehouseId, options.warehouseId),
           inArray(stockBalances.productId, productIds),
         ),
@@ -554,6 +548,7 @@ export class SalesService {
 
     const warehouseId =
       input.warehouseId || (await this.inventoryService.getDefaultWarehouseId(tx, organizationId));
+    await this.inventoryService.assertWarehouseAccess(tx, organizationId, warehouseId, 'sell');
 
     let activePriceListId: string | null = null;
     if (customerRow) {

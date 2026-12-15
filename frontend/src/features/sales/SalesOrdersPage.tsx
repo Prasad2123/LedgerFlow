@@ -15,6 +15,8 @@ import { Input } from '../../components/ui/Input';
 import { Modal } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
 import { Textarea } from '../../components/ui/Textarea';
+import { WhatsAppShareButton } from '../../components/WhatsAppShareButton';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -28,6 +30,7 @@ interface SalesOrderRow {
   orderDate: string;
   expectedDeliveryDate: string | null;
   customerNameSnapshot: string;
+  customerPhone?: string | null;
   warehouseId: string;
   warehouseName: string;
   status: string;
@@ -142,7 +145,7 @@ export function SalesOrdersPage() {
           })),
       }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['sales-orders'] });
+      syncEntity(qc, 'salesOrders', { businessId: activeOrg?.organizationId });
       setCreateOpen(false);
       setCustomerId('');
       setNotes('');
@@ -158,7 +161,7 @@ export function SalesOrdersPage() {
     mutationFn: ({ id, status }: { id: string; status: 'confirmed' | 'cancelled' }) =>
       apiClient.post(`/sales-orders/${id}/status`, { status }),
     onSuccess: (_, vars) => {
-      qc.invalidateQueries({ queryKey: ['sales-orders'] });
+      syncEntity(qc, 'salesOrders', { businessId: activeOrg?.organizationId });
       qc.invalidateQueries({ queryKey: ['sales-order', vars.id] });
       showToast('success', `Order ${vars.status}`);
     },
@@ -178,9 +181,9 @@ export function SalesOrdersPage() {
       });
     },
     onSuccess: (inv) => {
-      qc.invalidateQueries({ queryKey: ['sales-orders'] });
+      syncEntity(qc, 'salesOrders', { businessId: activeOrg?.organizationId });
+      syncEntity(qc, 'invoices', { businessId: activeOrg?.organizationId });
       qc.invalidateQueries({ queryKey: ['sales-order', detailId] });
-      qc.invalidateQueries({ queryKey: ['invoices'] });
       showToast('success', `Invoice ${inv.invoiceNumber} created from order`);
       navigate(`/sales/invoices/${inv.id}`);
     },
@@ -208,6 +211,17 @@ export function SalesOrdersPage() {
             <Eye className="w-3.5 h-3.5 mr-1" />
             Manage
           </Button>
+          <WhatsAppShareButton
+            compact
+            variant="ghost"
+            documentType="SALES_ORDER"
+            documentId={o.id}
+            documentNumber={o.orderNumber}
+            customerName={o.customerNameSnapshot}
+            customerPhone={o.customerPhone}
+            totalAmount={o.grandTotal}
+            currency={currency}
+          />
           {canManage && o.status === 'draft' && (
             <Button size="sm" variant="secondary" onClick={() => statusMutation.mutate({ id: o.id, status: 'confirmed' })}>
               <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
@@ -316,7 +330,7 @@ export function SalesOrdersPage() {
               <option value="">Default Warehouse</option>
               {mergeCreated(warehousesQ.data, extraWarehouses).map((w) => (
                 <option key={w.id} value={w.id}>
-                  {w.name}
+                  {w.name}{w.isShared ? ' [Shared]' : ''}
                 </option>
               ))}
             </Select>
@@ -507,6 +521,15 @@ export function SalesOrdersPage() {
 
             {canManage && (
               <div className="flex flex-wrap justify-end gap-2">
+                <WhatsAppShareButton
+                  documentType="SALES_ORDER"
+                  documentId={detailQ.data.order.id}
+                  documentNumber={detailQ.data.order.orderNumber}
+                  customerName={detailQ.data.order.customerNameSnapshot}
+                  customerPhone={detailQ.data.order.customerPhone}
+                  totalAmount={detailQ.data.order.grandTotal}
+                  currency={currency}
+                />
                 {detailQ.data.order.status === 'draft' && (
                   <Button
                     size="sm"

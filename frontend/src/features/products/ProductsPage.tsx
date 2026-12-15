@@ -8,6 +8,7 @@ import { PageHeader, StatusBadge } from '../../components/ui/Card';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { ConfirmDialog } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient, ApiClientError } from '../../services/apiClient';
@@ -67,7 +68,7 @@ export function ProductsPage() {
   const archiveMutation = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/products/${id}`),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['products'] });
+      syncEntity(qc, 'products', { businessId: activeOrg?.organizationId });
       showToast('success', 'Product archived');
       setArchiving(null);
     },
@@ -117,7 +118,7 @@ export function ProductsPage() {
             render: (p: Product) =>
               p.purchasePrice !== null && p.purchasePrice !== undefined
                 ? formatCurrency(p.purchasePrice, currency)
-                : '—',
+                : '-',
           },
         ]
       : []),

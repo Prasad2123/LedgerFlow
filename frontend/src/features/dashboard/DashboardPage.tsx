@@ -308,7 +308,7 @@ export function DashboardPage() {
       {summaryQ.isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {Array.from({ length: canViewFinancials ? 6 : 3 }).map((_, i) => (
-            <Card key={i} className="p-4 h-24 animate-pulse" />
+            <Card key={i} className="p-4 h-24 bg-surface-subtle" />
           ))}
         </div>
       ) : (
@@ -580,7 +580,7 @@ export function DashboardPage() {
                   >
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-ink truncate">
-                        {inv.invoice_number} — {inv.customer_name_snapshot}
+                        {inv.invoice_number} | {inv.customer_name_snapshot}
                       </p>
                       <p className="text-xs text-ink-secondary">{formatDate(inv.invoice_date)}</p>
                     </div>
@@ -606,7 +606,7 @@ export function DashboardPage() {
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-ink truncate">
-                      {pur.purchase_number} — {pur.supplier_name_snapshot}
+                      {pur.purchase_number} | {pur.supplier_name_snapshot}
                     </p>
                     <p className="text-xs text-ink-secondary">{formatDate(pur.purchase_date)}</p>
                   </div>
@@ -706,7 +706,7 @@ export function DashboardPage() {
                 >
                   <div className="min-w-0">
                     <p className="font-medium text-ink truncate">
-                      {ap.reference_number || ap.entity_type} — {ap.requested_by_name}
+                      {ap.reference_number || ap.entity_type} | {ap.requested_by_name}
                     </p>
                     <p className="text-ink-secondary truncate">{ap.reason}</p>
                   </div>
@@ -722,7 +722,7 @@ export function DashboardPage() {
                 >
                   <div className="min-w-0">
                     <p className="font-medium text-ink truncate">
-                      {inv.invoice_number} — {inv.customer_name_snapshot}
+                      {inv.invoice_number} | {inv.customer_name_snapshot}
                     </p>
                     <p className="text-status-errorText">Due {formatDate(inv.due_date)}</p>
                   </div>

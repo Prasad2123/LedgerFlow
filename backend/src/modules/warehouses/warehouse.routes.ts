@@ -19,9 +19,24 @@ const updateWarehouseSchema = createWarehouseSchema.partial().extend({
   isActive: z.boolean().optional(),
 });
 
+const linkInventorySchema = z.object({
+  targetBusinessId: z.string().uuid(),
+  isDefault: z.boolean().optional().default(false),
+  accessMode: z.enum(['read_write', 'sell_only', 'read_only']).optional().default('read_write'),
+});
+
 export function createWarehouseRouter(dbProvider: DatabaseProvider): Router {
   const router = Router();
   const service = new WarehouseService(dbProvider);
+
+  router.get('/owner-pool', requirePermission('warehouses:manage'), async (req: Request, res: Response, next) => {
+    try {
+      const data = await service.getOwnerInventoryPool(req.tenant!.organizationId, req.auth!.userId);
+      res.json({ success: true, data });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.get('/', requirePermission('inventory:view'), async (req: Request, res: Response, next) => {
     try {
@@ -81,6 +96,43 @@ export function createWarehouseRouter(dbProvider: DatabaseProvider): Router {
           String(req.params.id),
         );
         res.json({ success: true, data: wh });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.post(
+    '/:id/links',
+    requirePermission('warehouses:manage'),
+    validateBody(linkInventorySchema),
+    async (req: Request, res: Response, next) => {
+      try {
+        const link = await service.linkInventoryToBusiness(
+          req.tenant!.organizationId,
+          req.auth!.userId,
+          String(req.params.id),
+          req.body,
+        );
+        res.status(201).json({ success: true, data: link });
+      } catch (err) {
+        next(err);
+      }
+    },
+  );
+
+  router.delete(
+    '/:id/links/:businessId',
+    requirePermission('warehouses:manage'),
+    async (req: Request, res: Response, next) => {
+      try {
+        const result = await service.unlinkInventoryFromBusiness(
+          req.tenant!.organizationId,
+          req.auth!.userId,
+          String(req.params.id),
+          String(req.params.businessId),
+        );
+        res.json({ success: true, data: result });
       } catch (err) {
         next(err);
       }

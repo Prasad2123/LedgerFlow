@@ -254,7 +254,7 @@ export function PublicLayout() {
 
             <Link
               to="/register"
-              className="px-4 py-2 rounded-md bg-brand text-brand-on text-sm font-medium hover:bg-brand-hover whitespace-nowrap transition-colors shadow-card"
+              className="px-4 py-2 rounded-md bg-brand text-brand-on text-sm font-medium hover:bg-brand-hover whitespace-nowrap transition-colors"
             >
               Start Free Trial
             </Link>
@@ -292,7 +292,7 @@ export function PublicLayout() {
               onMouseLeave={scheduleClose}
               role="region"
               aria-label="Features Mega Menu"
-              className="hidden lg:block absolute left-4 right-4 top-full mt-1 bg-surface border border-line rounded-xl shadow-modal p-6 z-50 max-h-[calc(100vh-84px)] overflow-y-auto"
+              className="hidden lg:block absolute left-4 right-4 top-full mt-1 bg-surface border border-line-strong rounded-md p-6 z-50 max-h-[calc(100vh-84px)] overflow-y-auto"
             >
               <div className="grid grid-cols-5 gap-5">
                 {FEATURES_MEGA_GROUPS.map((group) => (
@@ -348,7 +348,7 @@ export function PublicLayout() {
               onMouseLeave={scheduleClose}
               role="region"
               aria-label="Industries Mega Menu"
-              className="hidden lg:block absolute left-4 right-4 max-w-4xl mx-auto top-full mt-1 bg-surface border border-line rounded-xl shadow-modal p-6 z-50 max-h-[calc(100vh-84px)] overflow-y-auto"
+              className="hidden lg:block absolute left-4 right-4 max-w-4xl mx-auto top-full mt-1 bg-surface border border-line-strong rounded-md p-6 z-50 max-h-[calc(100vh-84px)] overflow-y-auto"
             >
               <div className="grid grid-cols-2 gap-6">
                 {INDUSTRIES_MEGA_GROUPS.map((group) => (
@@ -367,11 +367,9 @@ export function PublicLayout() {
                               setOpenMenu(null);
                               setPinnedMenu(null);
                             }}
-                            className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-surface-subtle transition-colors group"
+                            className="flex items-start gap-3 p-2.5 rounded-md border border-transparent hover:border-line hover:bg-surface-subtle transition-colors group"
                           >
-                            <span className="w-9 h-9 rounded-md bg-brand-light text-brand flex items-center justify-center shrink-0">
-                              <ItemIcon className="h-4 w-4" strokeWidth={1.75} />
-                            </span>
+                            <ItemIcon className="h-4 w-4 text-brand shrink-0 mt-0.5" strokeWidth={1.75} />
                             <span className="min-w-0">
                               <span className="block text-sm font-semibold text-ink group-hover:text-brand transition-colors">
                                 {item.label}
@@ -499,9 +497,7 @@ export function PublicLayout() {
                               onClick={() => setMobileOpen(false)}
                               className="flex items-start gap-2.5 p-2 rounded-md hover:bg-surface-subtle active:bg-surface-subtle transition-colors"
                             >
-                              <span className="w-7 h-7 rounded bg-brand-light text-brand flex items-center justify-center shrink-0 mt-0.5">
-                                <IndIcon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                              </span>
+                              <IndIcon className="h-4 w-4 text-brand shrink-0 mt-0.5" strokeWidth={1.75} />
                               <span className="min-w-0">
                                 <span className="block text-xs font-semibold text-ink">{ind.label}</span>
                                 <span className="block text-[11px] text-ink-secondary leading-snug">

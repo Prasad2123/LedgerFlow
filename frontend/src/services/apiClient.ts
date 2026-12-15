@@ -52,6 +52,9 @@ async function request<T>(
   if (activeOrganizationId && !headers.has('X-Organization-Id')) {
     headers.set('X-Organization-Id', activeOrganizationId);
   }
+  if (activeOrganizationId && !headers.has('X-Business-Id')) {
+    headers.set('X-Business-Id', activeOrganizationId);
+  }
 
   let res: Response;
   try {

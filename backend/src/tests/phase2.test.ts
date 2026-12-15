@@ -2,6 +2,7 @@ import { getTableColumns, getTableName } from 'drizzle-orm';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as schema from '../database/schema.js';
+import { realtimeBus, type RealtimeEventPayload } from '../lib/realtimeBus.js';
 import { createTestContext } from './testHelpers.js';
 
 describe('LedgerFlow Phase 2 Operations Integration Suite', () => {
@@ -463,4 +464,181 @@ describe('LedgerFlow Phase 2 Operations Integration Suite', () => {
     // Prevent unused variable lint warning
     expect(orgId).toBeTruthy();
   });
+
+  it('supports many-to-many multiple businesses & shared inventories under one owner with atomic stock deduction and cross-tenant isolation', async () => {
+    const biz2Res = await agent.post('/api/v1/organizations/businesses').send({
+      ownerFullName: 'Phase Two Owner',
+      businessName: 'Phase Two Retail Branch',
+      businessType: 'retail',
+      addressLine1: '22 Market Street',
+      city: 'Bengaluru',
+      state: 'Karnataka',
+      pinCode: '560002',
+      country: 'India',
+      gstRegistered: true,
+      gstin: '29FGHIJ5678K1Z2',
+      currency: 'INR',
+      timezone: 'Asia/Kolkata',
+      financialYearStartMonth: 4,
+      invoicePrefix: 'P2R',
+      sharedInventoryIds: [defaultWhId],
+    });
+    expect(biz2Res.status).toBe(201);
+    const biz2Id = biz2Res.body.data.organization.id as string;
+    expect(biz2Id).not.toBe(orgId);
+
+    const poolRes = await agent.get('/api/v1/warehouses/owner-pool').set('X-Business-Id', orgId);
+    expect(poolRes.status).toBe(200);
+    expect(poolRes.body.data.businesses.length).toBeGreaterThanOrEqual(2);
+    const sharedWh = poolRes.body.data.inventories.find((i: { id: string }) => i.id === defaultWhId);
+    expect(sharedWh).toBeTruthy();
+    expect(sharedWh.links.some((l: { businessId: string }) => l.businessId === biz2Id)).toBe(true);
+
+    // Business 2 lists warehouses and sees shared Business 1 inventory
+    const biz2WhRes = await agent.get('/api/v1/warehouses').set('X-Business-Id', biz2Id);
+    expect(biz2WhRes.status).toBe(200);
+    const linkedWh = biz2WhRes.body.data.find((w: { id: string }) => w.id === defaultWhId);
+    expect(linkedWh).toBeTruthy();
+    expect(linkedWh.isShared).toBe(true);
+
+    // Business 2 sees shared product from defaultWhId and creates its own customer
+    const biz2Prods = await agent.get('/api/v1/products?limit=25').set('X-Business-Id', biz2Id);
+    expect(biz2Prods.status).toBe(200);
+    const sharedFlex = biz2Prods.body.data.items.find(
+      (p: { sku: string }) => p.sku === 'FLEX-CABLE-01',
+    );
+    expect(sharedFlex).toBeTruthy();
+    const stockBeforeBiz2Sale = Number(sharedFlex.currentStock);
+
+    const biz2Cust = await agent
+      .post('/api/v1/customers')
+      .set('X-Business-Id', biz2Id)
+      .send({ name: 'Retail Walk-In Corp', phone: '9988776655', state: 'Karnataka' });
+    expect(biz2Cust.status).toBe(201);
+
+    // Business 2 sells 2 units from Business 1's shared warehouse (defaultWhId)
+    const biz2Inv = await agent
+      .post('/api/v1/sales/invoices')
+      .set('X-Business-Id', biz2Id)
+      .send({
+        customerId: biz2Cust.body.data.id,
+        warehouseId: defaultWhId,
+        finalizeImmediately: true,
+        items: [{ productId: sharedFlex.id, quantity: 2, unitPrice: 185 }],
+      });
+    expect(biz2Inv.status).toBe(201);
+    const biz2InvNum = biz2Inv.body.data.invoice.invoiceNumber as string;
+    expect(biz2InvNum.startsWith('P2R')).toBe(true);
+
+    // Stock inside Business 1 atomically decreased by 2, while invoices stay isolated per Business
+    const biz1ProdDetail = await agent
+      .get(`/api/v1/products/${sharedFlex.id}`)
+      .set('X-Business-Id', orgId);
+    expect(biz1ProdDetail.status).toBe(200);
+    expect(Number(biz1ProdDetail.body.data.currentStock)).toBe(stockBeforeBiz2Sale - 2);
+
+    const biz1Invs = await agent
+      .get('/api/v1/sales/invoices?limit=50')
+      .set('X-Business-Id', orgId);
+    expect(biz1Invs.status).toBe(200);
+    expect(
+      biz1Invs.body.data.items.some((inv: { invoiceNumber: string }) => inv.invoiceNumber === biz2InvNum),
+    ).toBe(false);
+
+    // Unlink and re-link works for owner
+    const unlinkRes = await agent
+      .delete(`/api/v1/warehouses/${defaultWhId}/links/${biz2Id}`)
+      .set('X-Business-Id', orgId);
+    expect(unlinkRes.status).toBe(200);
+
+    const relinkRes = await agent
+      .post(`/api/v1/warehouses/${defaultWhId}/links`)
+      .set('X-Business-Id', orgId)
+      .send({ targetBusinessId: biz2Id, accessMode: 'sell_only', isDefault: false });
+    expect(relinkRes.status).toBe(201);
+
+    // Another independent owner must be forbidden (403) from linking Owner 1's warehouse
+    const otherAgent = request.agent(ctx.app);
+    await otherAgent.post('/api/v1/auth/register').send({
+      email: 'otherowner@ledgerflow.test',
+      password: 'Password123!',
+      fullName: 'Other Owner',
+    });
+    const otherOnboard = await otherAgent.post('/api/v1/auth/onboarding/complete').send({
+      ownerFullName: 'Other Owner',
+      businessName: 'Independent Shop',
+      businessType: 'retail',
+      addressLine1: '1 Side Road',
+      city: 'Pune',
+      state: 'Maharashtra',
+      pinCode: '411001',
+      country: 'India',
+      gstRegistered: false,
+      currency: 'INR',
+      timezone: 'Asia/Kolkata',
+      financialYearStartMonth: 4,
+      invoicePrefix: 'IND',
+    });
+    expect(otherOnboard.status).toBe(201);
+
+    const crossLinkAttempt = await otherAgent.post(`/api/v1/warehouses/${defaultWhId}/links`).send({
+      targetBusinessId: otherOnboard.body.data.organization.id,
+      accessMode: 'read_write',
+    });
+    expect(crossLinkAttempt.status).toBe(403);
+
+    // Tokenized Public Document Share Link + Privacy Projection (WhatsApp PDF Sharing)
+    const shareRes = await agent
+      .post('/api/v1/documents/share-link')
+      .set('X-Business-Id', biz2Id)
+      .send({ documentType: 'INVOICE', documentId: biz2Inv.body.data.invoice.id });
+    expect(shareRes.status).toBe(201);
+    expect(shareRes.body.data.shareUrl).toContain(`/share/${shareRes.body.data.token}`);
+    expect(shareRes.body.data.expiresAt).toBeTruthy();
+
+    // Unauthenticated public fetch returns customer-facing projection ONLY (no internal costs/org IDs)
+    const publicAgent = request.agent(ctx.app);
+    const pubDocRes = await publicAgent.get(`/api/v1/public/share/${shareRes.body.data.token}`);
+    expect(pubDocRes.status).toBe(200);
+    expect(pubDocRes.body.data.documentType).toBe('INVOICE');
+    expect(pubDocRes.body.data.documentNumber).toBe(biz2InvNum);
+    expect(pubDocRes.body.data.business.name).toBe('Phase Two Retail Branch');
+    expect(pubDocRes.body.data.customer.name).toBe('Retail Walk-In Corp');
+    expect(pubDocRes.body.data.items.length).toBe(1);
+    expect(JSON.stringify(pubDocRes.body.data)).not.toContain('costPriceSnapshot');
+    expect(JSON.stringify(pubDocRes.body.data)).not.toContain('costTotal');
+    expect(JSON.stringify(pubDocRes.body.data)).not.toContain('internalRemarks');
+
+    // Cross-tenant user cannot generate a share link for another org's invoice
+    const crossShareRes = await otherAgent
+      .post('/api/v1/documents/share-link')
+      .send({ documentType: 'INVOICE', documentId: biz2Inv.body.data.invoice.id });
+    expect(crossShareRes.status).toBe(404);
+
+    // Invalid public token returns 404
+    const missingShareRes = await publicAgent.get('/api/v1/public/share/nonexistent-token-abc');
+    expect(missingShareRes.status).toBe(404);
+
+    // Real-Time Sync Hub: strictly tenant-isolated mutation emissions + SSE endpoint auth
+    const org1Events: RealtimeEventPayload[] = [];
+    const org2Events: RealtimeEventPayload[] = [];
+    const unsub1 = realtimeBus.subscribe(orgId, (ev) => org1Events.push(ev));
+    const unsub2 = realtimeBus.subscribe(biz2Id, (ev) => org2Events.push(ev));
+
+    try {
+      const catSyncRes = await agent
+        .post('/api/v1/categories')
+        .set('X-Business-Id', orgId)
+        .send({ name: 'Realtime Sync Fittings' });
+      expect(catSyncRes.status).toBe(201);
+      expect(org1Events.some((e) => e.entity === 'categories' && e.action === 'created' && e.businessId === orgId)).toBe(true);
+      expect(org2Events.length).toBe(0);
+    } finally {
+      unsub1();
+      unsub2();
+    }
+
+    const sseUnauthRes = await publicAgent.get('/api/v1/realtime/events');
+    expect(sseUnauthRes.status).toBe(401);
+  }, 30000);
 });

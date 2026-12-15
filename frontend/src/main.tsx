@@ -14,6 +14,8 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
       retry: (failureCount, error) => {
         if (error instanceof ApiClientError && [401, 403, 404, 422].includes(error.status)) {
           return false;

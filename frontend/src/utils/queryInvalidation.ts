@@ -1,4 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
+import { syncEntity, type SyncEntity } from '../lib/syncCache';
 
 export type QuickEntityType =
   | 'products'
@@ -10,18 +11,14 @@ export type QuickEntityType =
 
 /**
  * Invalidate every React Query cache entry associated with a master entity
- * (across list pages, billing selectors, purchase selectors, and ledgers).
+ * (across list pages, billing selectors, purchase selectors, ledgers, and sibling tabs).
  */
-export function invalidateEntityQueries(qc: QueryClient, entity: QuickEntityType): void {
-  qc.invalidateQueries({
-    predicate: (query) => {
-      const head = String(query.queryKey[0] ?? '');
-      if (head === entity || head.startsWith(`${entity}-`)) return true;
-      if (entity === 'customers' && head === 'ledger-customers') return true;
-      if (entity === 'suppliers' && head === 'ledger-suppliers') return true;
-      return false;
-    },
-  });
+export function invalidateEntityQueries(
+  qc: QueryClient,
+  entity: QuickEntityType | SyncEntity,
+  businessId?: string | null,
+): void {
+  syncEntity(qc, entity, { businessId });
 }
 
 /**

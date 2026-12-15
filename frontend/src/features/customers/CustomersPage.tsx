@@ -8,6 +8,7 @@ import { PageHeader, StatusBadge } from '../../components/ui/Card';
 import { DataTable, type ColumnDef } from '../../components/ui/DataTable';
 import { ConfirmDialog } from '../../components/ui/Modal';
 import { Select } from '../../components/ui/Select';
+import { syncEntity } from '../../lib/syncCache';
 import { useAuth } from '../../providers/AuthProvider';
 import { useToast } from '../../providers/ToastProvider';
 import { apiClient } from '../../services/apiClient';
@@ -49,7 +50,7 @@ export function CustomersPage() {
   const archiveMutation = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/customers/${id}`),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['customers'] });
+      syncEntity(qc, 'customers', { businessId: activeOrg?.organizationId });
       showToast('success', 'Customer archived');
       setArchiving(null);
     },
@@ -73,13 +74,13 @@ export function CustomersPage() {
       header: 'Contact',
       render: (c) => (
         <div className="text-xs">
-          <p>{c.phone || '—'}</p>
+          <p>{c.phone || '-'}</p>
           <p className="text-ink-secondary">{c.email || ''}</p>
         </div>
       ),
     },
-    { key: 'state', header: 'State', render: (c) => c.state || '—' },
-    { key: 'gstin', header: 'GSTIN', render: (c) => c.gstin || '—' },
+    { key: 'state', header: 'State', render: (c) => c.state || '-' },
+    { key: 'gstin', header: 'GSTIN', render: (c) => c.gstin || '-' },
     {
       key: 'outstandingAmount',
       header: 'Outstanding',

@@ -5,7 +5,7 @@ import { ErrorPageTemplate } from './ErrorPageTemplate';
 export function ServiceUnavailablePage() {
   return (
     <ErrorPageTemplate
-      code="503 — Service Unavailable"
+      code="503 | Service Unavailable"
       title="Service Temporarily Unavailable"
       description="The application backend or database is temporarily unable to handle requests. Please retry shortly."
       icon={CloudOff}

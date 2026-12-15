@@ -508,7 +508,7 @@ export function SuperAdminPage({ section }: { section: AdminSection }) {
                 <p className="font-semibold text-ink capitalize">
                   {detailQ.data.organization.businessType} · {detailQ.data.organization.currency}
                 </p>
-                <p className="text-xs text-ink-secondary">{detailQ.data.organization.location || '—'}</p>
+                <p className="text-xs text-ink-secondary">{detailQ.data.organization.location || '-'}</p>
                 {detailQ.data.organization.gstin && (
                   <p className="text-xs font-mono text-ink">GSTIN: {detailQ.data.organization.gstin}</p>
                 )}

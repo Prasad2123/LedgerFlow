@@ -14,6 +14,8 @@ interface MovementItem {
   productId: string;
   productName: string;
   sku: string;
+  warehouseName?: string;
+  businessName?: string | null;
   movementType: string;
   quantityChange: string;
   previousBalance: string;
@@ -49,6 +51,16 @@ export function StockHistoryPage() {
         </Link>
       ),
     },
+    {
+      key: 'warehouseName',
+      header: 'Inventory / Business',
+      render: (m) => (
+        <div className="text-xs">
+          <div className="font-medium text-ink">{m.warehouseName || 'Main Warehouse'}</div>
+          {m.businessName && <div className="text-ink-muted">{m.businessName}</div>}
+        </div>
+      ),
+    },
     { key: 'movementType', header: 'Movement', render: (m) => <StatusBadge status={m.movementType} /> },
     {
       key: 'quantityChange',
@@ -63,8 +75,8 @@ export function StockHistoryPage() {
     },
     { key: 'previousBalance', header: 'Prev', align: 'right', render: (m) => formatNumber(m.previousBalance) },
     { key: 'newBalance', header: 'Balance', align: 'right', render: (m) => formatNumber(m.newBalance) },
-    { key: 'referenceNumber', header: 'Reference', render: (m) => m.referenceNumber || '—' },
-    { key: 'remarks', header: 'Remarks', render: (m) => m.remarks || '—' },
+    { key: 'referenceNumber', header: 'Reference', render: (m) => m.referenceNumber || '-' },
+    { key: 'remarks', header: 'Remarks', render: (m) => m.remarks || '-' },
     { key: 'createdByName', header: 'User', render: (m) => m.createdByName },
   ];
 

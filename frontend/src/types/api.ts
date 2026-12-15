@@ -37,6 +37,9 @@ export interface OrganizationMembershipSummary {
   organizationId: string;
   organizationName: string;
   slug: string;
+  businessType?: string;
+  city?: string | null;
+  gstin?: string | null;
   currency: string;
   timezone: string;
   state: string | null;
@@ -229,6 +232,7 @@ export interface PaymentRecord {
   partyType: 'customer' | 'supplier';
   customerId: string | null;
   customerName: string | null;
+  customerPhone?: string | null;
   supplierId: string | null;
   supplierName: string | null;
   paymentDate: string;
@@ -241,12 +245,16 @@ export interface PaymentRecord {
 
 export interface Warehouse {
   id: string;
+  organizationId?: string;
+  ownerBusinessName?: string;
   name: string;
   code: string;
   address: string | null;
   contactPerson: string | null;
   contactNumber: string | null;
   isDefault: boolean;
+  accessMode?: 'read_write' | 'sell_only' | 'read_only';
+  isShared?: boolean;
   isActive: boolean;
   totalUnits?: string;
   totalInTransit?: string;

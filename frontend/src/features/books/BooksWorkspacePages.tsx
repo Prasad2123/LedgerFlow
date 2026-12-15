@@ -189,8 +189,8 @@ export function PartyLedgersPage() {
                     <td className="px-3 py-2 font-medium">{r.voucherNumber}</td>
                     <td className="px-3 py-2 text-xs uppercase">{r.type}</td>
                     <td className="px-3 py-2">{r.particulars}</td>
-                    <td className="px-3 py-2 text-right">{Number(r.debit) > 0 ? formatCurrency(r.debit, currency) : '—'}</td>
-                    <td className="px-3 py-2 text-right">{Number(r.credit) > 0 ? formatCurrency(r.credit, currency) : '—'}</td>
+                    <td className="px-3 py-2 text-right">{Number(r.debit) > 0 ? formatCurrency(r.debit, currency) : '-'}</td>
+                    <td className="px-3 py-2 text-right">{Number(r.credit) > 0 ? formatCurrency(r.credit, currency) : '-'}</td>
                     <td className="px-3 py-2 text-right font-semibold">
                       {formatCurrency(r.balance, currency)} {r.balanceType}
                     </td>
@@ -367,10 +367,10 @@ export function BankAccountsPage() {
                   <td className="px-4 py-2.5 font-medium">{t.reference_number}</td>
                   <td className="px-4 py-2.5">{t.description}</td>
                   <td className="px-4 py-2.5 text-right text-emerald-600 dark:text-emerald-400">
-                    {Number(t.debit_in) > 0 ? formatCurrency(t.debit_in, currency) : '—'}
+                    {Number(t.debit_in) > 0 ? formatCurrency(t.debit_in, currency) : '-'}
                   </td>
                   <td className="px-4 py-2.5 text-right text-red-600 dark:text-red-400">
-                    {Number(t.credit_out) > 0 ? formatCurrency(t.credit_out, currency) : '—'}
+                    {Number(t.credit_out) > 0 ? formatCurrency(t.credit_out, currency) : '-'}
                   </td>
                   <td className="px-4 py-2.5 text-right">
                     <Button
@@ -506,7 +506,7 @@ export function AccountDirectoryPage() {
                 <td className="px-4 py-3 font-mono font-semibold">{a.code}</td>
                 <td className="px-4 py-3 font-medium text-ink">{a.name}</td>
                 <td className="px-4 py-3 uppercase text-xs font-semibold">{a.accountGroup}</td>
-                <td className="px-4 py-3 text-ink-secondary">{a.subGroup || '—'}</td>
+                <td className="px-4 py-3 text-ink-secondary">{a.subGroup || '-'}</td>
                 <td className="px-4 py-3 uppercase text-xs">{a.normalBalance}</td>
                 <td className="px-4 py-3">
                   <Badge variant={a.isSystem ? 'neutral' : 'info'}>{a.isSystem ? 'Standard' : 'Custom'}</Badge>

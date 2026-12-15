@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Briefcase, Building2, CheckCircle2, Handshake } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -29,7 +29,7 @@ type PartnerFormValues = z.infer<typeof partnerSchema>;
 
 export function PartnersPage() {
   usePageSeo({
-    title: 'Partner With Us — LedgerFlow',
+    title: 'Partner With Us | LedgerFlow',
     description:
       'Join LedgerFlow as a regional software reseller, accounting practice, or implementation partner.',
     canonicalPath: '/partners',
@@ -82,23 +82,23 @@ export function PartnersPage() {
 
       <section className="py-12 pb-16">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-5 space-y-4">
-            <div className="bg-surface border border-line rounded-xl p-5 shadow-card space-y-2">
-              <Handshake className="h-5 w-5 text-brand" strokeWidth={1.75} />
+          <div className="lg:col-span-5 divide-y divide-line border border-line rounded-md bg-surface">
+            <div className="p-5 space-y-1.5">
+              <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-ink-muted">01 / Resellers</p>
               <h2 className="text-base font-semibold text-ink">Channel &amp; Reseller Partners</h2>
               <p className="text-sm text-ink-secondary">
                 Deliver turnkey inventory and GST billing deployments for local retail stores and distributors.
               </p>
             </div>
-            <div className="bg-surface border border-line rounded-xl p-5 shadow-card space-y-2">
-              <Briefcase className="h-5 w-5 text-brand" strokeWidth={1.75} />
+            <div className="p-5 space-y-1.5">
+              <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-ink-muted">02 / CAs &amp; Tax Teams</p>
               <h2 className="text-base font-semibold text-ink">Accounting &amp; Tax Practices</h2>
               <p className="text-sm text-ink-secondary">
                 Standardize client invoice records, GST tax summaries, and purchase ledgers cleanly across client organizations.
               </p>
             </div>
-            <div className="bg-surface border border-line rounded-xl p-5 shadow-card space-y-2">
-              <Building2 className="h-5 w-5 text-brand" strokeWidth={1.75} />
+            <div className="p-5 space-y-1.5">
+              <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-ink-muted">03 / Consultants</p>
               <h2 className="text-base font-semibold text-ink">Implementation Consultants</h2>
               <p className="text-sm text-ink-secondary">
                 Assist growing multi-warehouse teams with catalog CSV migration, staff role templates, and operational training.

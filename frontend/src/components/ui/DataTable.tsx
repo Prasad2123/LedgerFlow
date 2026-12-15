@@ -51,7 +51,7 @@ export function DataTable<T>({
   onRowClick,
 }: DataTableProps<T>) {
   return (
-    <div className="bg-surface border border-line rounded-lg shadow-card overflow-hidden">
+    <div className="bg-surface border border-line rounded-md overflow-hidden">
       {(onSearchChange || filters) && (
         <div className="p-3.5 border-b border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           {onSearchChange && (
@@ -125,7 +125,7 @@ export function DataTable<T>({
                   <tr key={idx}>
                     {columns.map((col) => (
                       <td key={col.key} className="px-4 py-3">
-                        <div className="h-4 bg-surface-subtle rounded animate-pulse w-3/4" />
+                        <div className="h-4 bg-surface-subtle rounded w-3/4" />
                       </td>
                     ))}
                   </tr>

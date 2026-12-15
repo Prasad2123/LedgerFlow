@@ -69,6 +69,7 @@ export class SalesOrderService {
           expectedDeliveryDate: salesOrders.expectedDeliveryDate,
           customerId: salesOrders.customerId,
           customerNameSnapshot: salesOrders.customerNameSnapshot,
+          customerPhone: customers.phone,
           warehouseId: salesOrders.warehouseId,
           warehouseName: warehouses.name,
           status: salesOrders.status,
@@ -80,6 +81,7 @@ export class SalesOrderService {
         })
         .from(salesOrders)
         .innerJoin(warehouses, eq(warehouses.id, salesOrders.warehouseId))
+        .leftJoin(customers, eq(customers.id, salesOrders.customerId))
         .where(whereClause)
         .orderBy(desc(salesOrders.orderDate), desc(salesOrders.createdAt))
         .limit(query.limit)
@@ -173,6 +175,7 @@ export class SalesOrderService {
 
       const warehouseId =
         input.warehouseId || (await this.inventoryService.getDefaultWarehouseId(tx, organizationId));
+      await this.inventoryService.assertWarehouseAccess(tx, organizationId, warehouseId, 'sell');
       const gstApplicable = Boolean(org.gstRegistered);
       const placeOfSupply = customerRow?.state || org.state || '';
       const isInterState = Boolean(

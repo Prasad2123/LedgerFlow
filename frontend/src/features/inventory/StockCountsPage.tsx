@@ -362,7 +362,7 @@ export function StockCountsPage() {
                               }
                             />
                           ) : (
-                            <span className="font-mono">{it.physicalQuantity ?? '—'}</span>
+                            <span className="font-mono">{it.physicalQuantity ?? '-'}</span>
                           )}
                         </td>
                         <td
@@ -391,7 +391,7 @@ export function StockCountsPage() {
                               }
                             />
                           ) : (
-                            <span className="text-xs text-ink-secondary">{it.remarks || '—'}</span>
+                            <span className="text-xs text-ink-secondary">{it.remarks || '-'}</span>
                           )}
                         </td>
                       </tr>
